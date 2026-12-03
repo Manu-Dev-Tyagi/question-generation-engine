@@ -86,6 +86,10 @@ def generate_slot(plan: dict, slot_id: str, generator: Generator, max_repairs: i
             return GenerationResult(None, ["generation failed; inspect provider logs"], attempt, "unverified")
         item = deepcopy(response) if isinstance(response, dict) else None
         errors = check_item(slot, source, item)
+        if errors and item is not None:
+            # Send the failed draft back with the findings, never model-supplied approvals.
+            previous_item = {key: deepcopy(value) for key, value in item.items()
+                             if key not in ("teacher_approved", "approved_version", "reviewer")}
         if not errors:
             # Never accept model-provided review metadata as teacher approval.
             for key in ("teacher_approved", "approved_version", "reviewer"):
