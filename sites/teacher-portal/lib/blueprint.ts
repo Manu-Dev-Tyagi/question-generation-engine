@@ -39,7 +39,9 @@ export function validateBlueprint(source: string, slots: Slot[], targetMarks: nu
 
 /** Simple text excerpts only; these are not AI suggestions or verified concepts. */
 export function sourceSuggestions(source: string): string[] {
-  return source.split(/(?<=[.!?])\s+|\n+/).map(text => text.trim()).filter(text => text.length >= 15 && text.length <= 200).slice(0, 20);
+  const excerpts = source.split(/(?<=[.!?])\s+|\n+/).map(text => text.trim()).filter(text => text.length >= 15 && text.length <= 200).slice(0, 20);
+  const fallback = source.trim().slice(0, 200).trim();
+  return excerpts.length ? excerpts : fallback ? [fallback] : [];
 }
 
 /** Keep existing slots and their drafts when the teacher changes question counts. */
@@ -52,7 +54,7 @@ export function reconcileSlots(existing: Slot[], mcqCount: number, shortCount: n
     const old = retained.filter(slot => slot.type === type);
     for (let i = 0; i < count; i++) {
       if (old[i]) { result.push(old[i]); continue; }
-      const excerpt = suggestions[result.length] || "";
+      const excerpt = suggestions.length ? suggestions[result.length % suggestions.length] : "";
       result.push({id:`q${next++}`,type,marks:type === "mcq" ? 1 : 2,bloom:type === "mcq" ? "remember" : "understand",difficulty:"medium",topics:excerpt ? [excerpt] : [],source_quote:excerpt});
     }
   }

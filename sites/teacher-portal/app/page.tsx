@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { z } from "zod";
 import { BookOpen, Check, Download, GraduationCap, LoaderCircle, Plus, Sparkles, Upload } from "lucide-react";
 import { bloomWeights, forbiddenMcqOption, reconcileSlots, sourceSuggestions, validateBlueprint, type Slot } from "../lib/blueprint";
 import { parsePortalDraft, type Item } from "../lib/draft";
@@ -8,6 +9,10 @@ import { parseSourceChoices, type SourceChoice } from "../lib/source-import";
 import { SourceLibrary } from "./components/SourceLibrary";
 
 const initialSource = "Green plants make carbohydrates from carbon dioxide and water through photosynthesis, using sunlight and chlorophyll. Chlorophyll absorbs light energy. Carbon dioxide enters leaves through pores called stomata. Stomata can close to reduce water loss. Roots take up water from the soil.";
+const slotSchema = z.object({id:z.string().min(1).max(50),type:z.enum(["mcq","short_answer"]),marks:z.number().finite(),bloom:z.enum(["remember","understand","apply","analyze","evaluate"]),difficulty:z.enum(["easy","medium","hard"]),topics:z.array(z.string().max(200)).max(5),source_quote:z.string().max(1500),reason:z.string().max(500).optional(),suggested_marks:z.string().max(20).optional()});
+const itemSchema = z.object({question:z.string().max(20000),answer:z.string().max(20000),quote:z.string().max(20000),options:z.array(z.string().max(20000)).max(4).optional(),version:z.number().int().positive(),teacher_approved:z.boolean().optional(),approved_version:z.number().int().positive().optional(),reviewer:z.string().max(200).optional()});
+const savedSchema = z.object({source:z.string().max(20000),topic:z.string().max(200),mcqCount:z.number().finite(),shortCount:z.number().finite(),targetMarks:z.number().finite(),slots:z.array(slotSchema).max(20),items:z.record(itemSchema),phase:z.enum(["setup","plan","draft"]),active:z.string().max(50),reviewer:z.string().max(200),sourcePage:z.object({pdfPage:z.number().int().positive().nullable(),printedPage:z.string().max(200).nullable()}).nullable()});
+const autosaveKey = "question-studio-workspace-v1";
 const withoutApproval = (item: Item): Item => {
   const { teacher_approved, approved_version, reviewer, ...rest } = item;
   void teacher_approved; void approved_version; void reviewer;
@@ -19,15 +24,15 @@ function valid(item: Item | undefined, source: string, slot: Slot) {
 }
 
 function cleanGeneratedItem(value: unknown, source: string, slot: Slot, version: number): Item {
-  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("The local model returned an invalid draft.");
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("AI returned an invalid draft.");
   const raw = value as Record<string, unknown>;
-  if (typeof raw.question !== "string" || typeof raw.answer !== "string" || typeof raw.quote !== "string") throw new Error("The local model returned an invalid draft.");
+  if (typeof raw.question !== "string" || typeof raw.answer !== "string" || typeof raw.quote !== "string") throw new Error("AI returned an invalid draft.");
   const item: Item = {question:raw.question,answer:raw.answer,quote:raw.quote,version};
   if (slot.type === "mcq") {
-    if (!Array.isArray(raw.options) || raw.options.some(option=>typeof option!=="string")) throw new Error("The local model returned invalid options.");
+    if (!Array.isArray(raw.options) || raw.options.some(option=>typeof option!=="string")) throw new Error("AI returned invalid options.");
     item.options = raw.options as string[];
   }
-  if (!valid(item,source,slot)) throw new Error("The local model returned a draft that failed source or structure checks.");
+  if (!valid(item,source,slot)) throw new Error("The draft failed source or structure checks. Try again.");
   return item;
 }
 
@@ -37,6 +42,9 @@ export default function Home() {
   const [slots, setSlots] = useState<Slot[]>([]), [items, setItems] = useState<Record<string,Item>>({});
   const [phase, setPhase] = useState<"setup"|"plan"|"draft">("setup"), [active, setActive] = useState(""), [reviewer, setReviewer] = useState("");
   const [notice, setNotice] = useState(""), [busy, setBusy] = useState(false), [modelAvailable, setModelAvailable] = useState(false), [feedback, setFeedback] = useState("");
+  const [generationProgress, setGenerationProgress] = useState("");
+  const [storageReady, setStorageReady] = useState(false), [storageFailed, setStorageFailed] = useState(false);
+  const [signedIn, setSignedIn] = useState(true);
   const [sourceChoices, setSourceChoices] = useState<SourceChoice[]>([]), [sourcePage, setSourcePage] = useState<{pdfPage:number|null;printedPage:string|null}|null>(null);
   const suggestions = useMemo(()=>sourceSuggestions(source),[source]);
   const errors = validateBlueprint(source,slots,targetMarks);
@@ -47,17 +55,51 @@ export default function Home() {
   const selected = slots.find(slot=>slot.id===active), item = selected ? items[selected.id] : undefined;
 
   useEffect(()=>{
+    try {
+      const raw = localStorage.getItem(autosaveKey);
+      if (raw) {
+        const data = savedSchema.parse(JSON.parse(raw));
+        const ids = new Set(data.slots.map(slot=>slot.id));
+        if (ids.size !== data.slots.length || Object.keys(data.items).some(id=>!ids.has(id))) throw new Error("Invalid saved draft");
+        const restored = Object.fromEntries(Object.entries(data.items).map(([id,value])=>{
+          const slot = data.slots.find(entry=>entry.id===id)!;
+          const reviewed = value.teacher_approved && value.approved_version===value.version && value.reviewer?.trim() && valid(value,data.source,slot);
+          return [id,reviewed ? value : withoutApproval(value)];
+        }));
+        setSource(data.source);setTopic(data.topic);setMcqCount(data.mcqCount);setShortCount(data.shortCount);setTargetMarks(data.targetMarks);
+        setSlots(data.slots);setItems(restored);setPhase(data.phase);setActive(data.active);setReviewer(data.reviewer);setSourcePage(data.sourcePage);
+        setNotice("Restored your last saved work from this browser.");
+      }
+    } catch { setStorageFailed(true); }
+    setStorageReady(true);
+  },[]);
+  useEffect(()=>{
+    if (!storageReady) return;
+    const timer = window.setTimeout(()=>{
+      try {
+        const workspace = {source,topic,mcqCount,shortCount,targetMarks,slots,items,phase,active,reviewer,sourcePage};
+        savedSchema.parse(workspace);
+        localStorage.setItem(autosaveKey,JSON.stringify(workspace));setStorageFailed(false);
+      } catch { setStorageFailed(true); }
+    },500);
+    return ()=>window.clearTimeout(timer);
+  },[storageReady,source,topic,mcqCount,shortCount,targetMarks,slots,items,phase,active,reviewer,sourcePage]);
+
+  useEffect(()=>{
     let active = true;
-    if (window.location.origin !== "http://localhost:3000") return;
-    fetch("http://127.0.0.1:8765/health",{cache:"no-store",signal:AbortSignal.timeout(3000)})
+    fetch("/api/model-status",{cache:"no-store",signal:AbortSignal.timeout(3000)})
       .then(r=>r.ok?r.json():null)
-      .then(data=>{if(active)setModelAvailable(!!data && typeof data === "object" && (data as {available?:boolean}).available===true);})
+      .then(data=>{if(active && data && typeof data === "object") { const status=data as {available?:boolean;signedIn?:boolean}; setModelAvailable(status.available===true); setSignedIn(status.signedIn!==false); }})
       .catch(()=>{});
     return ()=>{active=false;};
   },[]);
   function editSource(value:string) {
     setSourcePage(null); setSource(value); setNotice("");
     setItems(previous=>Object.fromEntries(Object.entries(previous).map(([id,value])=>[id,withoutApproval(value)])));
+  }
+  function changeCounts(type:"mcq"|"short_answer", value:number) {
+    if (targetMarks===mcqCount + shortCount*2) setTargetMarks(type==="mcq" ? value + shortCount*2 : mcqCount + value*2);
+    if (type==="mcq") setMcqCount(value); else setShortCount(value);
   }
   function editSlot(id:string, patch:Partial<Slot>) {
     setSlots(previous=>previous.map(slot=>slot.id===id?{...slot,...patch,reason:undefined,suggested_marks:undefined}:slot));
@@ -84,59 +126,60 @@ export default function Home() {
   }
   async function generate(slot:Slot, instruction = "") {
     if (errors.length) { setNotice(errors.join(" ")); return; }
-    if (!modelAvailable) { setNotice("The local AI engine is unavailable. You can add questions manually."); return; }
+    if (!modelAvailable) { setNotice("The AI engine is unavailable. You can add questions manually."); return; }
     setBusy(true); setNotice("");
     try {
       const current = items[slot.id];
       const previous = current ? {question:current.question,answer:current.answer,quote:current.quote,...(current.options ? {options:current.options} : {})} : null;
-      const response = await fetch("http://127.0.0.1:8765/generate-slot",{method:"POST",headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(90000),body:JSON.stringify({plan:paper().plan,slot_id:slot.id,...(instruction.trim() ? {feedback:instruction.trim()} : {}),...(previous ? {previous_item:previous} : {})})});
-      const result = await response.json() as {item?:unknown;status?:string;error?:string};
-      if (!response.ok || result.status !== "code_checked" || !result.item) throw new Error(result.error || "The local model did not return a structurally valid question.");
-      const candidate = cleanGeneratedItem(result.item,source,slot,(items[slot.id]?.version || 0)+1);
+      const response = await fetch("/api/generate",{method:"POST",headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(90000),body:JSON.stringify({source,topics:slot.topics,type:slot.type,bloom:slot.bloom,difficulty:slot.difficulty,marks:slot.marks,...(instruction.trim() ? {feedback:instruction.trim()} : {}),...(previous ? {previous_item:previous} : {})})});
+      const result = await response.json() as Record<string, unknown>;
+      if (!response.ok) throw new Error(typeof result.error === "string" ? result.error : "AI could not generate this question.");
+      const candidate = cleanGeneratedItem(result,source,slot,(items[slot.id]?.version || 0)+1);
       setItems(previousItems=>({...previousItems,[slot.id]:candidate}));
       setActive(slot.id); setPhase("draft"); setFeedback("");
     } catch(error) { setNotice(error instanceof Error ? error.message : "Generation failed."); }
     finally { setBusy(false); }
   }
   async function suggestWithLocalAi() {
-    if (!modelAvailable) {setNotice("The local AI engine is unavailable. Edit the source excerpts manually.");return;}
+    if (!modelAvailable) {setNotice("The AI engine is unavailable. Edit the source excerpts manually.");return;}
     if (!source.trim() || !slots.length || total !== targetMarks) {setNotice("Set up the source, question counts and marks first.");return;}
-    const types = (["mcq","short_answer"] as const).map(type=>({type,slots:slots.filter(slot=>slot.type===type)})).filter(group=>group.slots.length);
-    if (types.some(group=>group.slots.some(slot=>slot.marks!==group.slots[0].marks))) {setNotice("Local suggestions need equal marks within each question type. Suggest first, then vary marks.");return;}
     if (Object.keys(items).length && !window.confirm("New suggestions change the plan and clear recorded reviews. Existing questions remain. Continue?")) return;
     setBusy(true); setNotice("");
     try {
-      const request = {sources:[{id:"source-1",text:source}],type_specs:types.map(group=>({type:group.type,count:group.slots.length,marks:String(group.slots[0].marks)})),total_marks:String(targetMarks),bloom_weights:bloomWeights(slots)};
-      const response = await fetch("http://127.0.0.1:8765/suggest",{method:"POST",headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(240000),body:JSON.stringify({request})});
-      const data = await response.json() as {plan?:{slots?:Array<Record<string,unknown>>};error?:string};
-      const proposed = data.plan?.slots;
-      if (!response.ok || !Array.isArray(proposed) || proposed.length!==slots.length) throw new Error(data.error || "The local model could not suggest a complete plan.");
+      const response = await fetch("/api/suggest",{method:"POST",headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(240000),body:JSON.stringify({source,slots:slots.map(({id,type,marks,bloom})=>({id,type,marks,bloom}))})});
+      const data = await response.json() as {suggestions?:Array<Record<string,unknown>>;error?:string};
+      const proposed = data.suggestions;
+      if (!response.ok || !Array.isArray(proposed) || proposed.length!==slots.length) throw new Error(data.error || "AI could not suggest a complete plan.");
       const next = slots.map((slot,index)=>{
         const suggestion = proposed[index];
-        if (!suggestion || suggestion.type!==slot.type || suggestion.bloom!==slot.bloom || Number(suggestion.marks)!==slot.marks || suggestion.source_id!=="source-1" || !Array.isArray(suggestion.topics) || suggestion.topics.length<1 || suggestion.topics.length>5 || suggestion.topics.some(topic=>typeof topic!=="string" || !topic.trim() || topic.length>200) || new Set(suggestion.topics.map(topic=>(topic as string).normalize("NFKC").trim().toLocaleLowerCase())).size !== suggestion.topics.length || !["easy","medium","hard"].includes(String(suggestion.difficulty)) || typeof suggestion.source_quote!=="string" || !suggestion.source_quote.trim() || suggestion.source_quote.length>1500 || !source.includes(suggestion.source_quote)) throw new Error("The local suggestion did not match your requirements. Your plan was not changed.");
+        if (!suggestion || suggestion.id!==slot.id || !Array.isArray(suggestion.topics) || suggestion.topics.length<1 || suggestion.topics.length>5 || suggestion.topics.some(topic=>typeof topic!=="string" || !topic.trim() || topic.length>200) || new Set(suggestion.topics.map(topic=>(topic as string).normalize("NFKC").trim().toLocaleLowerCase())).size !== suggestion.topics.length || !["easy","medium","hard"].includes(String(suggestion.difficulty)) || typeof suggestion.source_quote!=="string" || !suggestion.source_quote.trim() || suggestion.source_quote.length>1500 || !source.includes(suggestion.source_quote)) throw new Error("The suggestion did not match your requirements. Your plan was not changed.");
         return {...slot,topics:suggestion.topics as string[],difficulty:suggestion.difficulty as Slot["difficulty"],source_quote:suggestion.source_quote as string,reason:typeof suggestion.reason==="string"?suggestion.reason:undefined,suggested_marks:typeof suggestion.suggested_marks==="string"?suggestion.suggested_marks:undefined};
       });
       setSlots(next);setItems(previous=>Object.fromEntries(Object.entries(previous).map(([id,item])=>[id,withoutApproval(item)])));
-      setNotice("Local AI suggestions are ready. Review every topic, source excerpt, mark and difficulty.");
-    } catch(error) {setNotice(error instanceof Error ? error.message : "Local AI suggestion failed.");}
+      setNotice("AI suggestions are ready. Review every topic, source excerpt, mark and difficulty.");
+    } catch(error) {setNotice(error instanceof Error ? error.message : "AI suggestion failed.");}
     finally {setBusy(false);}
   }
   async function generatePaper() {
     if (errors.length) {setNotice(errors.join(" "));return;}
-    if (!modelAvailable) {setNotice("The local AI engine is unavailable. You can add questions manually.");return;}
+    if (!modelAvailable) {setNotice("The AI engine is unavailable. You can add questions manually.");return;}
     setBusy(true); setPhase("draft"); setNotice("");
     // One bounded request per missing slot. Preserve existing questions on failure.
     const additions: Record<string,Item> = {}; const failed: string[] = [];
-    for (const slot of slots.filter(slot=>!items[slot.id])) {
+    const missing = slots.filter(slot=>!items[slot.id]);
+    if (!missing.length) {setBusy(false);setNotice("Every question already has a draft. Select a question to edit or revise it.");return;}
+    for (const [index, slot] of missing.entries()) {
+      setGenerationProgress(`Generating ${index + 1} of ${missing.length} missing questions`);
       try {
-        const response = await fetch("http://127.0.0.1:8765/generate-slot",{method:"POST",headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(90000),body:JSON.stringify({plan:paper().plan,slot_id:slot.id})});
-        const result = await response.json() as {item?:unknown;status?:string};
-        if (!response.ok || result.status !== "code_checked" || !result.item) throw new Error("Generation failed");
-        additions[slot.id] = cleanGeneratedItem(result.item,source,slot,1);
+        const response = await fetch("/api/generate",{method:"POST",headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(90000),body:JSON.stringify({source,topics:slot.topics,type:slot.type,bloom:slot.bloom,difficulty:slot.difficulty,marks:slot.marks})});
+        const result = await response.json() as Record<string,unknown>;
+        if (response.status===429) { failed.push(typeof result.error === "string" ? result.error : "Rate limit reached; retry remaining questions later."); break; }
+        if (!response.ok) throw new Error(typeof result.error === "string" ? result.error : "Generation failed");
+        additions[slot.id] = cleanGeneratedItem(result,source,slot,1);
         setItems(previous=>({...previous,[slot.id]:additions[slot.id]}));
-      } catch { failed.push(slot.id); }
+      } catch (error) { failed.push(`${slot.id}: ${error instanceof Error ? error.message : "generation failed"}`); }
     }
-    setBusy(false);
+    setBusy(false); setGenerationProgress("");
     setNotice(failed.length ? `Some questions could not be generated (${failed.join(", ")}). Existing drafts were retained.` : "Draft ready for your review. Check every question and answer.");
   }
   function approve() {
@@ -178,29 +221,32 @@ export default function Home() {
     <main className="main"><header className="topbar"><div className="breadcrumbs">WORKSPACE / QUESTION BUILDER</div><span className="private">Private workspace</span></header><div className="content">
       <div className="heading"><div><div className="eyebrow">YOUR WORKSPACE / NEW PAPER</div><h1>Make questions <em>that matter.</em></h1><p>Set your requirements, review the plan, then build your draft.</p></div><div className="draft-actions"><label className="outline upload"><Upload size={16}/> Open draft<input aria-label="Open draft" type="file" accept=".json,application/json" disabled={busy} onChange={openDraft}/></label><button className="outline download" onClick={download} disabled={busy || !slots.length}><Download size={16}/> Download draft</button></div></div>
       <div className="steps"><div className={`step ${phase==="setup"?"current":""}`}><span>1</span><div><b>Source & requirements</b><small>Choose what to assess</small></div></div><div className="step-line"/><div className={`step ${phase==="plan"?"current":""}`}><span>2</span><div><b>Review the plan</b><small>Topics, marks & difficulty</small></div></div><div className="step-line"/><div className={`step ${phase==="draft"?"current":""}`}><span>3</span><div><b>Draft & review</b><small>Teacher approval</small></div></div></div>
-      <div className="session-note">Work stays in this browser session. Download your draft before leaving or refreshing.</div>
+      <div className="session-note">{storageFailed ? "Browser autosave is unavailable or the draft is too large. Download your work to keep it." : "Your work is saved in this browser. Download a copy to move it to another device."}</div>
       <div className="workgrid"><section className="left"><div className="panel source-panel"><div className="section-heading"><div><div className="section-kicker">THE FOUNDATION</div><h2>Your source material</h2><p>Use material you have permission to share.</p></div></div>
         <label className="field-label" htmlFor="topic">TOPIC LABEL</label><input id="topic" value={topic} disabled={busy} onChange={event=>setTopic(event.target.value)} />
         <SourceLibrary disabled={busy} onSelect={passage=>selectSource(passage.content,passage.pdf_page,passage.printed_page)}/>
         <label className="outline upload"><Upload size={16}/> Open extracted pages or search results<input aria-label="Open extracted source" type="file" accept=".json,application/json" disabled={busy} onChange={openSource}/></label>
         {sourceChoices.length>0 && <div className="source-choices"><p>Check each passage against the original PDF.</p>{sourceChoices.map((choice,index)=><button key={index} className="outline" disabled={busy} onClick={()=>selectSource(choice.content,choice.page,choice.printedPage)}>PDF page {choice.page ?? "unknown"}: {choice.content.slice(0,100)}…</button>)}</div>}
         <label className="field-label" htmlFor="source">SOURCE TEXT {sourcePage?.pdfPage ? `(PDF page ${sourcePage.pdfPage})` : ""}</label><textarea id="source" rows={7} value={source} disabled={busy} onChange={event=>editSource(event.target.value)}/>
-        <p className="review-disclaimer">Check extraction and evidence against the original. Local AI drafting is unavailable unless a local model is set up; no paid provider is used by this workflow.</p>
+        <p className="review-disclaimer">Check extraction and evidence against the original. AI suggestions and drafting send your source text to Google Gemini. Your Google project controls billing and free-tier limits.</p>
+        {!signedIn && <p className="warning">AI drafting needs a preview sign-in. <a href="/signin-with-chatgpt">Sign in to this preview</a>. This is separate from the source library sign-in.</p>}
       </div>
       <div className="panel blueprint"><div className="section-heading compact"><div><div className="section-kicker">PAPER REQUIREMENTS</div><h2>Choose your questions</h2><p>Set counts and the paper marks target before reviewing the plan.</p></div></div>
-        <div className="requirements-grid"><label className="field-label">MULTIPLE CHOICE<input type="number" min="0" max="20" value={mcqCount} disabled={busy} onChange={event=>setMcqCount(Number(event.target.value))}/></label><label className="field-label">SHORT ANSWER<input type="number" min="0" max="20" value={shortCount} disabled={busy} onChange={event=>setShortCount(Number(event.target.value))}/></label><label className="field-label">TOTAL MARKS<input type="number" min="1" max="200" value={targetMarks} disabled={busy} onChange={event=>setTargetMarks(Number(event.target.value))}/></label></div>
+        <div className="requirements-grid"><label className="field-label">MULTIPLE CHOICE<input type="number" min="0" max="20" value={mcqCount} disabled={busy} onChange={event=>changeCounts("mcq",Number(event.target.value))}/></label><label className="field-label">SHORT ANSWER<input type="number" min="0" max="20" value={shortCount} disabled={busy} onChange={event=>changeCounts("short_answer",Number(event.target.value))}/></label><label className="field-label">TOTAL MARKS<input type="number" min="1" max="200" value={targetMarks} disabled={busy} onChange={event=>setTargetMarks(Number(event.target.value))}/></label></div><p className="review-info">Choose 1–20 questions in total. Default marks are 1 per multiple choice and 2 per short answer; you can edit individual marks.</p>
         <button className="outline" disabled={busy || !source.trim()} onClick={makePlan}><Sparkles size={16}/> {slots.length ? "Update question plan" : "Create question plan"}</button>
         {slots.length>0 && <><div className="section-heading compact"><div><h2>Review your plan</h2><p>Suggestions are excerpts from the source, not AI judgements. Edit them or combine topics using semicolons.</p></div><span className="plan-count">{slots.length} QUESTIONS</span></div>
-        <button className="outline" disabled={busy || !modelAvailable} onClick={suggestWithLocalAi}>Suggest topics with local AI</button>
+        <button className="outline" disabled={busy || !modelAvailable || !signedIn} onClick={suggestWithLocalAi}>Suggest topics with Gemini</button>
         <div className="slot-list">{slots.map((slot,index)=><button key={slot.id} className={`slot-row ${active===slot.id?"selected":""}`} disabled={busy} onClick={()=>setActive(slot.id)}><span className="slot-num">{index+1}</span><span className="slot-text"><b>{slot.topics.filter(Boolean).join(" + ") || "Add a topic"}</b><small>{slot.type==="mcq"?"Multiple choice":"Short answer"} · {slot.difficulty} · {slot.marks} {slot.marks===1?"mark":"marks"}</small></span><span className="slot-status">{items[slot.id]?.teacher_approved && valid(items[slot.id],source,slot) ? "Reviewed":valid(items[slot.id],source,slot)?"Drafted":"To draft"}</span></button>)}</div>
         {selected && <div className="concept-edit"><label className="field-label" htmlFor="topics">QUESTION {slots.findIndex(s=>s.id===selected.id)+1} TOPICS <span>UP TO FIVE, SEPARATED BY SEMICOLONS</span></label><textarea id="topics" rows={3} value={selected.topics.join(";")} disabled={busy} onChange={event=>editSlot(selected.id,{topics:event.target.value.split(";")})}/><label className="field-label" htmlFor="plan-evidence">SOURCE EXCERPT FOR THIS QUESTION</label><textarea id="plan-evidence" rows={2} value={selected.source_quote} disabled={busy} onChange={event=>editSlot(selected.id,{source_quote:event.target.value})}/><p className="review-disclaimer">Copy an exact passage from the source; this identifies its location but does not prove support.</p>{selected.reason && <p>Suggestion: {selected.reason}</p>}{selected.suggested_marks && <p>Suggested marks: {selected.suggested_marks}. You decide whether to use them.</p>}<div className="requirements-grid"><label className="field-label">MARKS<input type="number" min="1" max="10" value={selected.marks} disabled={busy} onChange={event=>editSlot(selected.id,{marks:Number(event.target.value)})}/></label><label className="field-label">DIFFICULTY<select value={selected.difficulty} disabled={busy} onChange={event=>editSlot(selected.id,{difficulty:event.target.value as Slot["difficulty"]})}><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></label><label className="field-label">BLOOM LEVEL<select value={selected.bloom} disabled={busy} onChange={event=>editSlot(selected.id,{bloom:event.target.value as Slot["bloom"]})}><option value="remember">Remember</option><option value="understand">Understand</option><option value="apply">Apply</option><option value="analyze">Analyze</option><option value="evaluate">Evaluate</option></select></label></div></div>}
         <p className="review-info">Planned {total} / {targetMarks} marks. Difficulty and Bloom are teacher-selected estimates.</p>{errors.length>0 && <p className="warning">{errors.join(" ")}</p>}
-        <div className="editor-actions"><button className="primary" disabled={busy || errors.length>0 || !modelAvailable} onClick={generatePaper}>Generate paper draft</button><button className="outline" disabled={busy || errors.length>0} onClick={()=>setPhase("draft")}>Continue to manual draft</button></div>
-        {!modelAvailable && <p className="review-disclaimer">The local AI engine is unavailable. You can plan and draft manually; no external model calls will be made.</p>}</>}
+        <div className="editor-actions"><button className="primary" disabled={busy || errors.length>0 || !modelAvailable || !signedIn} onClick={generatePaper}>Generate missing questions</button><button className="outline" disabled={busy || errors.length>0} onClick={()=>setPhase("draft")}>Continue to manual draft</button></div>
+        {generationProgress && <p role="status" className="review-info">{generationProgress}. Completed questions appear in the preview.</p>}
+        {!modelAvailable && <p className="review-disclaimer">Gemini is not configured. You can still plan and draft manually.</p>}</>}
       </div></section>
       <section className="right"><div className="panel progress"><div className="progress-header"><b>Your paper at a glance</b></div><div className="metrics"><div><strong>{ready}<span>/{slots.length}</span></strong><small>Drafted</small></div><div><strong>{approved}<span>/{slots.length}</span></strong><small>Reviewed</small></div><div><strong>{total}</strong><small>Planned marks</small></div></div><p>Review every question and answer before use.</p></div>
-      <div className="panel editor"><div className="editor-top"><div><div className="section-kicker">YOUR QUESTION</div><h2>{selected ? `Question ${slots.findIndex(s=>s.id===selected.id)+1}` : "Create a plan first"}</h2>{selected && <p>{selected.type==="mcq"?"Multiple choice":"Short answer"} · {selected.difficulty} · {selected.marks} marks</p>}</div><span className="draft-badge">{item?.teacher_approved && selected && valid(item,source,selected)?"REVIEWED":"DRAFT"}</span></div>
-      {selected && !item && <div className="empty"><h3>Start this question</h3><p>Add a question yourself or use AI if enabled.</p><button className="primary" disabled={busy || errors.length>0} onClick={()=>makeManual(selected)}><Plus size={17}/> Add manually</button>{" "}<button className="outline" disabled={busy || errors.length>0 || !modelAvailable} onClick={()=>generate(selected)}>{busy?<LoaderCircle size={16} className="spin"/>:<Sparkles size={16}/>} Generate with AI</button></div>}
+      {slots.length>0 && <section className="panel paper-preview" aria-label="Paper draft preview"><div className="section-kicker">PAPER PREVIEW</div><h2>All questions</h2><p className="review-info">Select a question to edit it. Answers are hidden until you open them.</p>{slots.map((slot,index)=>{const draft=items[slot.id];return <article className="preview-question" key={slot.id}><div className="preview-title"><b>Question {index+1} <span>· {slot.marks} {slot.marks===1?"mark":"marks"}</span></b><button className="outline" disabled={busy} onClick={()=>{setActive(slot.id);setPhase("draft");document.getElementById("question-editor")?.scrollIntoView({behavior:"smooth",block:"start"});}}>Edit</button></div>{draft?.question ? <><p>{draft.question}</p>{draft.options && <ol type="A">{draft.options.map((option,i)=><li key={i}>{option || "—"}</li>)}</ol>}<details><summary>Show answer and evidence</summary><p><b>Answer:</b> {draft.answer || "Not added"}</p><p><b>Evidence:</b> {draft.quote || "Not added"}</p></details></> : <p className="preview-empty">Not drafted yet</p>}</article>})}</section>}
+      <div className="panel editor" id="question-editor"><div className="editor-top"><div><div className="section-kicker">YOUR QUESTION</div><h2>{selected ? `Question ${slots.findIndex(s=>s.id===selected.id)+1}` : "Create a plan first"}</h2>{selected && <p>{selected.type==="mcq"?"Multiple choice":"Short answer"} · {selected.difficulty} · {selected.marks} marks</p>}</div><span className="draft-badge">{item?.teacher_approved && selected && valid(item,source,selected)?"REVIEWED":"DRAFT"}</span></div>
+      {selected && !item && <div className="empty"><h3>Start this question</h3><p>Add a question yourself or use AI if enabled.</p><button className="primary" disabled={busy || errors.length>0} onClick={()=>makeManual(selected)}><Plus size={17}/> Add manually</button>{" "}<button className="outline" disabled={busy || errors.length>0 || !modelAvailable || !signedIn} onClick={()=>generate(selected)}>{busy?<LoaderCircle size={16} className="spin"/>:<Sparkles size={16}/>} Generate with Gemini</button></div>}
       {selected && item && <div className="item-form"><label className="field-label">QUESTION<textarea rows={3} value={item.question} disabled={busy} onChange={event=>changeItem(selected.id,{question:event.target.value})}/></label>{item.options?.map((option,index)=><label className="field-label option" key={index}>OPTION {String.fromCharCode(65+index)}<input value={option} disabled={busy} onChange={event=>changeItem(selected.id,{options:item.options!.map((value,i)=>i===index?event.target.value:value)})}/></label>)}<label className="field-label">EXPECTED ANSWER<textarea rows={2} value={item.answer} disabled={busy} onChange={event=>changeItem(selected.id,{answer:event.target.value})}/></label><label className="field-label">SOURCE EVIDENCE<textarea rows={2} value={item.quote} disabled={busy} onChange={event=>changeItem(selected.id,{quote:event.target.value})}/></label>{!valid(item,source,selected) && <p className="warning">Check the question, answer, options and an exact quote from your source.</p>}
       <label className="field-label">AI REVISION INSTRUCTIONS<textarea rows={2} maxLength={1000} value={feedback} disabled={busy || !modelAvailable} onChange={event=>setFeedback(event.target.value)} placeholder="For example, combine both topics"/></label><div className="editor-actions"><button className="outline" disabled={busy || !modelAvailable || !feedback.trim()} onClick={()=>generate(selected,feedback)}>Revise with AI</button><button className="primary" disabled={busy} onClick={approve}><Check size={16}/> Record review</button></div><label className="field-label reviewer">REVIEWER NAME<input value={reviewer} disabled={busy} onChange={event=>setReviewer(event.target.value)}/></label></div>}
       </div><div className="tip"><span>✳</span><p><b>Teacher review matters.</b> Check source support, answer correctness, ambiguity and marks. These checks do not approve the whole paper.</p></div></section></div>

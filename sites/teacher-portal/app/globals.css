@@ -19,3 +19,12 @@
 .requirements-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; margin: .75rem 0; }
 .requirements-grid input, .requirements-grid select { width: 100%; margin-top: .4rem; }
 @media (max-width: 600px) { .requirements-grid { grid-template-columns: 1fr; } }
+.paper-preview { padding: 22px 23px; }
+.preview-question { padding: 14px 0; border-top: 1px solid #e7eee8; overflow-wrap: anywhere; }
+.preview-title { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
+.preview-title b { color: #244d39; font-size: 13px; }
+.preview-title span { font-weight: 400; color: #789082; }
+.preview-title button { padding: 7px 10px; }
+.preview-question p, .preview-question li, .preview-question summary { font-size: 12px; line-height: 1.55; }
+.preview-question summary { cursor: pointer; color: #315849; font-weight: 700; }
+.preview-empty { color: #8a9d90; font-style: italic; }

@@ -1,0 +1,19 @@
+{
+  "plan": {
+    "total_marks": "20",
+    "bloom_weights": {"remember": "0.2", "understand": "0.2", "apply": "0.2", "analyze": "0.2", "evaluate": "0.2"},
+    "sources": [{"id": "civics", "text": "In a democracy, elected representatives make laws and are accountable to citizens. Regular elections allow citizens to choose representatives. A constitution sets basic rules for government and protects rights. Separation of powers divides responsibilities among the legislature, executive, and judiciary. The legislature makes laws, the executive implements laws, and the judiciary interprets laws and settles disputes. An independent judiciary can review whether government actions comply with the constitution. Local government makes decisions on services such as waste collection and local roads. Citizens can participate by voting, attending public meetings, and petitioning representatives. Transparency makes government decisions and spending visible, enabling public scrutiny. Accountability means that officials must explain decisions and can face consequences for misconduct."}],
+    "slots": [
+      {"id":"q1","type":"mcq","marks":"1","bloom":"remember","source_id":"civics","topics":["elections"],"difficulty":"easy"},
+      {"id":"q2","type":"mcq","marks":"1","bloom":"remember","source_id":"civics","topics":["legislature"],"difficulty":"easy"},
+      {"id":"q3","type":"mcq","marks":"1","bloom":"understand","source_id":"civics","topics":["judiciary","constitution"],"difficulty":"medium"},
+      {"id":"q4","type":"mcq","marks":"1","bloom":"understand","source_id":"civics","topics":["transparency","accountability"],"difficulty":"medium"},
+      {"id":"q5","type":"mcq","marks":"1","bloom":"apply","source_id":"civics","topics":["local government"],"difficulty":"medium"},
+      {"id":"q6","type":"short_answer","marks":"3","bloom":"apply","source_id":"civics","topics":["citizen participation","accountability"],"difficulty":"medium"},
+      {"id":"q7","type":"short_answer","marks":"3","bloom":"analyze","source_id":"civics","topics":["separation of powers"],"difficulty":"hard"},
+      {"id":"q8","type":"short_answer","marks":"3","bloom":"analyze","source_id":"civics","topics":["transparency","accountability"],"difficulty":"hard"},
+      {"id":"q9","type":"short_answer","marks":"3","bloom":"evaluate","source_id":"civics","topics":["judiciary","constitution"],"difficulty":"hard"},
+      {"id":"q10","type":"short_answer","marks":"3","bloom":"evaluate","source_id":"civics","topics":["elections","citizen participation"],"difficulty":"hard"}
+    ]
+  }
+}

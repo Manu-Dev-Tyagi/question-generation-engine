@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createClient, type Session, type SupabaseClient } from "@supabase/supabase-js";
 
 type Passage = { id: string; content: string; pdf_page: number | null; printed_page: string | null };
@@ -14,6 +14,8 @@ export function SourceLibrary({ disabled, onSelect }: Props) {
   const [passages, setPassages] = useState<Passage[]>([]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const currentUserId = useRef<string | null>(null);
+  const accountVersion = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -27,9 +29,18 @@ export function SourceLibrary({ disabled, onSelect }: Props) {
         const { data, error } = await db.auth.getSession();
         if (error) throw error;
         if (!active) return;
+        currentUserId.current = data.session?.user.id ?? null;
         setClient(db); setSession(data.session);
         const listener = db.auth.onAuthStateChange((_event, nextSession) => {
-          if (active) { setSession(nextSession); if (!nextSession) setPassages([]); }
+          if (!active) return;
+          const nextUserId = nextSession?.user.id ?? null;
+          if (currentUserId.current !== nextUserId) {
+            currentUserId.current = nextUserId;
+            accountVersion.current += 1;
+            setPassages([]);
+            setMessage("");
+          }
+          setSession(nextSession);
         });
         unsubscribe = () => listener.data.subscription.unsubscribe();
       } catch { if (active) setMessage("Could not initialize the source library."); }
@@ -54,9 +65,11 @@ export function SourceLibrary({ disabled, onSelect }: Props) {
 
   async function loadPassages() {
     if (!client || !session) return;
+    const version = accountVersion.current;
     setBusy(true); setMessage("");
     const { data, error } = await client.from("source_chunks")
       .select("id,content,pdf_page,printed_page").order("created_at", { ascending: false }).limit(50);
+    if (version !== accountVersion.current) { setBusy(false); return; }
     if (error) { setPassages([]); setMessage("Could not load passages from Supabase."); }
     else { setPassages((data || []) as Passage[]); if (!data?.length) setMessage("No indexed passages yet. Index a reviewed source first."); }
     setBusy(false);
