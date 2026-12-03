@@ -90,6 +90,14 @@ class ReviewTests(unittest.TestCase):
         self.assertFalse(result["ready_for_paper_review"])
         self.assertTrue(result["items"][1]["errors"])
 
+    def test_mcq_rejects_all_or_none_of_the_above(self):
+        for option in ("All of the above", "NONE of the ABOVE."):
+            items = copy.deepcopy(ITEMS)
+            items["s1"]["options"][3] = option
+            result = review_paper(PLAN, items)
+            self.assertIn("MCQ options must not use all or none of the above", result["items"][0]["errors"])
+            self.assertFalse(result["ready_for_paper_review"])
+
     def test_bad_quote_and_mcq_answer_are_reported(self):
         items = copy.deepcopy(ITEMS)
         items["s1"]["quote"] = "Invented quote"
