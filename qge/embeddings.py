@@ -5,6 +5,8 @@ and intentionally refuses to download models during application execution.
 """
 
 import math
+import os
+from pathlib import Path
 
 DIMENSIONS = 384
 DEFAULT_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
@@ -28,11 +30,14 @@ def embed_texts(texts, model_name=DEFAULT_MODEL, *, model_factory=None):
         raise ValueError("model_name must be a non-empty string")
     if model_factory is None:
         try:
+            os.environ.setdefault("USE_TF", "0")
             from sentence_transformers import SentenceTransformer
         except ImportError as exc:
             raise RuntimeError("install sentence-transformers and cache the model locally first") from exc
         model_factory = SentenceTransformer
-    model = model_factory(model_name, local_files_only=True)
+    default_path = Path(__file__).resolve().parent.parent / ".models" / "all-MiniLM-L6-v2"
+    local_path = os.environ.get("QGE_EMBEDDING_MODEL_PATH", str(default_path) if model_name == DEFAULT_MODEL and default_path.is_dir() else model_name)
+    model = model_factory(local_path, local_files_only=True)
     vectors = model.encode(texts, normalize_embeddings=True)
     if len(vectors) != len(texts):
         raise ValueError("model returned an unexpected number of embeddings")
