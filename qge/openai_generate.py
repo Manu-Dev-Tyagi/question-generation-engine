@@ -24,7 +24,7 @@ def openai_generator(request, *, api_key, model, transport=urlopen):
     )
     payload = {"model": model, "instructions": instructions,
                "input": "Return the requested question as JSON. Data: " + json.dumps({"slot": request.slot, "source": request.source_text,
-                                    "feedback": request.feedback}),
+                                    "feedback": request.feedback, "previous_item": request.previous_item}),
                "text": {"format": {"type": "json_object"}}, "store": False}
     http_request = Request("https://api.openai.com/v1/responses",
                            data=json.dumps(payload).encode("utf-8"),
