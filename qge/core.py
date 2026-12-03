@@ -1,0 +1,167 @@
+"""Deterministic planning and review rules for the manual POC.
+
+Content quality remains the responsibility of a subject expert. These checks do
+not claim that an answer is correct or that a quotation supports a question.
+"""
+
+from collections import Counter
+from decimal import Decimal, InvalidOperation, ROUND_FLOOR
+import unicodedata
+
+BLOOM_LEVELS = ("remember", "understand", "apply", "analyze", "evaluate")
+QUESTION_TYPES = ("mcq", "short_answer")
+
+
+class ValidationError(ValueError):
+    """The supplied POC data cannot be processed safely."""
+
+
+def as_decimal(value, label):
+    if isinstance(value, bool):
+        raise ValidationError(f"{label} must be a finite number")
+    try:
+        result = Decimal(str(value))
+    except (InvalidOperation, ValueError):
+        raise ValidationError(f"{label} must be a finite number") from None
+    if not result.is_finite():
+        raise ValidationError(f"{label} must be a finite number")
+    return result
+
+
+def allocate_bloom(count, weights):
+    """Allocate integer quotas by largest remainder, using a stable tie order."""
+    if isinstance(count, bool) or not isinstance(count, int) or count < 1:
+        raise ValidationError("question count must be a positive integer")
+    if not isinstance(weights, dict) or set(weights) != set(BLOOM_LEVELS):
+        raise ValidationError("weights must include exactly the supported Bloom levels")
+    values = {level: as_decimal(weights[level], level) for level in BLOOM_LEVELS}
+    if any(value < 0 or value > 1 for value in values.values()):
+        raise ValidationError("Bloom weights must be between 0 and 1")
+    if sum(values.values()) != Decimal("1"):
+        raise ValidationError("Bloom weights must sum to exactly 1")
+    exact = {level: count * values[level] for level in BLOOM_LEVELS}
+    quotas = {level: int(exact[level].to_integral_value(rounding=ROUND_FLOOR)) for level in BLOOM_LEVELS}
+    remainder = count - sum(quotas.values())
+    ranked = sorted(BLOOM_LEVELS, key=lambda level: -(exact[level] - quotas[level]))
+    for level in ranked[:remainder]:
+        quotas[level] += 1
+    return quotas
+
+
+def validate_plan(plan):
+    """Validate source-backed slots and return the structural summary."""
+    if not isinstance(plan, dict):
+        raise ValidationError("plan must be an object")
+    sources = plan.get("sources")
+    slots = plan.get("slots")
+    if not isinstance(sources, list) or not sources or not isinstance(slots, list) or not slots:
+        raise ValidationError("sources and slots must be non-empty lists")
+    source_map = {}
+    for source in sources:
+        if not isinstance(source, dict) or not isinstance(source.get("id"), str) or not source["id"].strip():
+            raise ValidationError("each source needs a non-empty id")
+        if source["id"] in source_map:
+            raise ValidationError(f"duplicate source id: {source['id']}")
+        if not isinstance(source.get("text"), str) or not source["text"].strip():
+            raise ValidationError(f"source {source['id']} needs text")
+        source_map[source["id"]] = source
+    seen = set()
+    concepts = set()
+    total = Decimal("0")
+    counts = Counter()
+    for slot in slots:
+        if not isinstance(slot, dict) or not isinstance(slot.get("id"), str) or not slot["id"].strip():
+            raise ValidationError("each slot needs a non-empty id")
+        sid = slot["id"]
+        if sid in seen:
+            raise ValidationError(f"duplicate slot id: {sid}")
+        seen.add(sid)
+        if slot.get("type") not in QUESTION_TYPES or slot.get("bloom") not in BLOOM_LEVELS:
+            raise ValidationError(f"{sid}: unsupported question type or Bloom level")
+        if not isinstance(slot.get("source_id"), str) or slot["source_id"] not in source_map:
+            raise ValidationError(f"{sid}: unknown source")
+        if "concept" in slot:
+            concept = slot["concept"]
+            if not isinstance(concept, str) or not concept.strip():
+                raise ValidationError(f"{sid}: concept must be a non-empty string")
+            normalized = " ".join(unicodedata.normalize("NFKC", concept).casefold().split())
+            if normalized in concepts:
+                raise ValidationError(f"{sid}: duplicate assigned concept")
+            concepts.add(normalized)
+        marks = as_decimal(slot.get("marks"), f"{sid} marks")
+        if marks <= 0:
+            raise ValidationError(f"{sid}: marks must be positive")
+        total += marks
+        counts[slot["bloom"]] += 1
+    requested = as_decimal(plan.get("total_marks"), "total marks")
+    if requested != total:
+        raise ValidationError(f"marks mismatch: expected {requested}, slots total {total}")
+    expected = allocate_bloom(len(slots), plan.get("bloom_weights"))
+    if any(counts[level] != expected[level] for level in BLOOM_LEVELS):
+        raise ValidationError(f"Bloom quotas mismatch: expected {expected}, got {dict(counts)}")
+    return {"slot_count": len(slots), "total_marks": str(total), "bloom_quotas": expected}
+
+
+def check_item(slot, source, item):
+    """Return structural findings only; semantic review is always required."""
+    errors = []
+    if not isinstance(item, dict):
+        return ["item must be an object"]
+    for field in ("question", "answer", "quote"):
+        if not isinstance(item.get(field), str) or not item[field].strip():
+            errors.append(f"{field} is required")
+    quote = item.get("quote")
+    if isinstance(quote, str) and quote.strip() and quote not in source["text"]:
+        errors.append("quote does not occur in assigned source")
+    if slot["type"] == "mcq":
+        options = item.get("options")
+        if not isinstance(options, list) or len(options) != 4 or any(not isinstance(option, str) or not option.strip() for option in options):
+            errors.append("MCQ requires four non-empty options")
+        elif len({option.strip().casefold() for option in options}) != 4:
+            errors.append("MCQ options must be distinct")
+        elif item.get("answer") not in options:
+            errors.append("MCQ answer must match an option")
+    return errors
+
+
+def review_paper(plan, items):
+    """Check coverage and require explicit review of the current item version."""
+    summary = validate_plan(plan)
+    if not isinstance(items, dict):
+        raise ValidationError("items must be an object keyed by slot id")
+    sources = {source["id"]: source for source in plan["sources"]}
+    results = []
+    questions = {}
+    coverage = {source_id: {"source_id": source_id, "planned_slots": 0,
+                            "structurally_valid_items": 0, "approved_items": 0}
+                for source_id in sources}
+    for slot in plan["slots"]:
+        item = items.get(slot["id"])
+        errors = check_item(slot, sources[slot["source_id"]], item)
+        approved = bool(isinstance(item, dict) and item.get("teacher_approved") is True
+                        and isinstance(item.get("reviewer"), str) and item["reviewer"].strip()
+                        and isinstance(item.get("version"), int) and not isinstance(item.get("version"), bool)
+                        and item["version"] > 0 and type(item.get("approved_version")) is int
+                        and item["approved_version"] == item["version"])
+        results.append({"slot_id": slot["id"], "errors": errors,
+                        "status": "teacher_approved" if approved and not errors else "needs_review"})
+        entry = coverage[slot["source_id"]]
+        entry["planned_slots"] += 1
+        entry["structurally_valid_items"] += int(not errors)
+        entry["approved_items"] += int(approved and not errors)
+        question = item.get("question") if isinstance(item, dict) else None
+        if isinstance(question, str) and question.strip():
+            normalized = " ".join(unicodedata.normalize("NFKC", question).casefold().split())
+            questions.setdefault(normalized, []).append(slot["id"])
+    duplicates = [ids for ids in questions.values() if len(ids) > 1]
+    unexpected = sorted(set(items) - {slot["id"] for slot in plan["slots"]}, key=str)
+    paper_errors = []
+    if duplicates:
+        paper_errors.append("duplicate question text found")
+    if unexpected:
+        paper_errors.append("items contain unknown slot ids")
+    return {**summary, "items": results, "source_coverage": list(coverage.values()),
+            "duplicate_question_slots": duplicates, "unexpected_item_ids": unexpected,
+            "paper_errors": paper_errors,
+            "ready_for_paper_review": not paper_errors and all(result["status"] == "teacher_approved" for result in results),
+            "paper_approved": False}

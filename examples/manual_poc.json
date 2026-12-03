@@ -1,0 +1,18 @@
+{
+  "plan": {
+    "total_marks": "1",
+    "bloom_weights": {"remember": "1", "understand": "0", "apply": "0", "analyze": "0", "evaluate": "0"},
+    "sources": [{"id": "example-source", "text": "Plants use light to make food."}],
+    "slots": [{"id": "s1", "type": "mcq", "marks": "1", "bloom": "remember", "source_id": "example-source"}]
+  },
+  "items": {
+    "s1": {
+      "question": "What do plants use to make food?",
+      "options": ["Light", "Sound", "Wind", "Noise"],
+      "answer": "Light",
+      "quote": "Plants use light to make food.",
+      "version": 1,
+      "teacher_approved": false
+    }
+  }
+}

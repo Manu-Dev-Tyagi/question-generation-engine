@@ -1,0 +1,82 @@
+import copy
+import unittest
+
+from qge.core import ValidationError
+from qge.generation import generate_paper, generate_slot
+from test_core import PLAN, ITEMS
+
+
+class GenerationTests(unittest.TestCase):
+    def test_paper_generates_slots_and_keeps_review_unapproved(self):
+        original = copy.deepcopy(PLAN)
+        draft = generate_paper(PLAN, lambda request: copy.deepcopy(ITEMS[request.slot["id"]]))
+        self.assertEqual(set(draft["items"]), {"s1", "s2"})
+        self.assertTrue(all(entry["status"] == "code_checked" for entry in draft["generation"].values()))
+        self.assertFalse(draft["review"]["ready_for_paper_review"])
+        self.assertNotIn("teacher_approved", draft["items"]["s1"])
+        self.assertEqual(PLAN, original)
+
+    def test_paper_retains_partial_failure_and_detects_duplicates(self):
+        def generator(request):
+            if request.slot["id"] == "s2":
+                raise RuntimeError("provider failed")
+            return copy.deepcopy(ITEMS["s1"])
+        draft = generate_paper(PLAN, generator)
+        self.assertNotIn("s2", draft["items"])
+        self.assertEqual(draft["generation"]["s2"]["status"], "unverified")
+        self.assertFalse(draft["review"]["ready_for_paper_review"])
+
+        def repeated(request):
+            item = copy.deepcopy(ITEMS[request.slot["id"]])
+            item["question"] = "Repeated question?"
+            return item
+        draft = generate_paper(PLAN, repeated)
+        self.assertEqual(draft["review"]["duplicate_question_slots"], [["s1", "s2"]])
+
+    def test_valid_output_is_code_checked_but_never_approved(self):
+        result = generate_slot(PLAN, "s1", lambda request: copy.deepcopy(ITEMS["s1"]))
+        self.assertEqual(result.status, "code_checked")
+        self.assertNotIn("teacher_approved", result.item)
+        self.assertNotIn("reviewer", result.item)
+        self.assertEqual(result.item["version"], 1)
+
+    def test_repair_receives_findings_and_does_not_mutate_plan(self):
+        plan = copy.deepcopy(PLAN)
+        requests = []
+
+        def generator(request):
+            requests.append(request)
+            request.slot["marks"] = "999"
+            item = copy.deepcopy(ITEMS["s1"])
+            if len(requests) == 1:
+                item["quote"] = "fabricated"
+            return item
+
+        result = generate_slot(plan, "s1", generator)
+        self.assertEqual(result.attempts, 2)
+        self.assertTrue(requests[1].feedback)
+        self.assertEqual(result.status, "code_checked")
+        self.assertEqual(plan, PLAN)
+
+    def test_exhausted_repair_and_provider_failure_are_unverified(self):
+        bad = lambda request: {"question": "incomplete"}
+        result = generate_slot(PLAN, "s1", bad, max_repairs=1)
+        self.assertEqual(result.attempts, 2)
+        self.assertEqual(result.status, "unverified")
+        self.assertTrue(result.errors)
+
+        def broken(request):
+            raise RuntimeError("secret provider detail")
+
+        result = generate_slot(PLAN, "s1", broken)
+        self.assertEqual(result.status, "unverified")
+        self.assertNotIn("secret", str(result))
+
+    def test_bad_arguments_are_rejected_before_generator_runs(self):
+        for slot_id, repairs in (("missing", 1), ("s1", -1), ("s1", True)):
+            with self.subTest(slot_id=slot_id, repairs=repairs), self.assertRaises(ValidationError):
+                generate_slot(PLAN, slot_id, lambda request: {}, max_repairs=repairs)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,118 @@
+{
+  "description": "Illustrative hand-labelled examples; not a pilot benchmark.",
+  "cases": [
+    {
+      "id": "overlapping_roots",
+      "plan": {
+        "total_marks": "3",
+        "bloom_weights": {
+          "remember": "0.5",
+          "understand": "0.5",
+          "apply": "0",
+          "analyze": "0",
+          "evaluate": "0"
+        },
+        "sources": [
+          {
+            "id": "plants",
+            "text": "Plants use light to make food. Roots take up water from the soil."
+          }
+        ],
+        "slots": [
+          {
+            "id": "s1",
+            "type": "mcq",
+            "marks": "1",
+            "bloom": "remember",
+            "source_id": "plants"
+          },
+          {
+            "id": "s2",
+            "type": "short_answer",
+            "marks": "2",
+            "bloom": "understand",
+            "source_id": "plants"
+          }
+        ]
+      },
+      "items": {
+        "s1": {
+          "question": "What do roots take up from the soil?",
+          "options": [
+            "Water",
+            "Light",
+            "Food",
+            "Air"
+          ],
+          "answer": "Water",
+          "quote": "Roots take up water from the soil."
+        },
+        "s2": {
+          "question": "Where do roots get water?",
+          "answer": "Soil",
+          "quote": "Roots take up water from the soil."
+        }
+      },
+      "expected_overlap_pairs": [
+        [
+          "s1",
+          "s2"
+        ]
+      ]
+    },
+    {
+      "id": "different_concepts",
+      "plan": {
+        "total_marks": "3",
+        "bloom_weights": {
+          "remember": "0.5",
+          "understand": "0.5",
+          "apply": "0",
+          "analyze": "0",
+          "evaluate": "0"
+        },
+        "sources": [
+          {
+            "id": "plants",
+            "text": "Plants use light to make food. Roots take up water from the soil."
+          }
+        ],
+        "slots": [
+          {
+            "id": "s1",
+            "type": "mcq",
+            "marks": "1",
+            "bloom": "remember",
+            "source_id": "plants"
+          },
+          {
+            "id": "s2",
+            "type": "short_answer",
+            "marks": "2",
+            "bloom": "understand",
+            "source_id": "plants"
+          }
+        ]
+      },
+      "items": {
+        "s1": {
+          "question": "What do roots take up from the soil?",
+          "options": [
+            "Water",
+            "Light",
+            "Food",
+            "Air"
+          ],
+          "answer": "Water",
+          "quote": "Roots take up water from the soil."
+        },
+        "s2": {
+          "question": "What do plants use to make food?",
+          "answer": "Light",
+          "quote": "Plants use light to make food."
+        }
+      },
+      "expected_overlap_pairs": []
+    }
+  ]
+}
