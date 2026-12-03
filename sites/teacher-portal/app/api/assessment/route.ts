@@ -16,12 +16,14 @@ export async function POST(request: Request) {
     kind = body.kind as ReviewKind;
     draft = preparePaper(body.paper);
   } catch (error) { return Response.json({error:error instanceof Error ? error.message : "Invalid draft."},{status:400}); }
-  const key = (env as unknown as Record<string,string | undefined>).GEMINI_API_KEY;
+  const config = env as unknown as Record<string,string | undefined>;
+  if (config.ENABLE_EXTERNAL_MODEL !== "true") return Response.json({error:"AI review is disabled in free mode."},{status:503});
+  const key = config.GEMINI_API_KEY;
   if (!key) return Response.json({error:"Review is not configured yet."},{status:503});
   try {
     const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
       method:"POST", headers:{"Content-Type":"application/json","x-goog-api-key":key},
-      body:JSON.stringify({systemInstruction:{parts:[{text:prompts[kind]}]},contents:[{parts:[{text:JSON.stringify(safePaper(draft))}]}],generationConfig:{responseMimeType:"application/json"}}),signal:AbortSignal.timeout(60000)
+      body:JSON.stringify({systemInstruction:{parts:[{text:prompts[kind]}]},contents:[{parts:[{text:JSON.stringify(safePaper(draft))}]}],generationConfig:{responseMimeType:"application/json",maxOutputTokens:2048}}),signal:AbortSignal.timeout(60000)
     });
     if (!response.ok) throw new Error("Model request failed.");
     const result = await response.json() as {candidates?:Array<{finishReason?:string;content?:{parts?:Array<{text?:string;thought?:boolean}>}}>};

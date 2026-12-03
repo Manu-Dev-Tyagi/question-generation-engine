@@ -89,6 +89,18 @@ def validate_plan(plan):
             if normalized in concepts:
                 raise ValidationError(f"{sid}: duplicate assigned concept")
             concepts.add(normalized)
+        if "topics" in slot:
+            topics = slot["topics"]
+            if not isinstance(topics, list) or not topics or len(topics) > 5:
+                raise ValidationError(f"{sid}: choose between 1 and 5 topics")
+            if any(not isinstance(topic, str) or not topic.strip() or len(topic) > 200 for topic in topics):
+                raise ValidationError(f"{sid}: topics must be non-empty strings of at most 200 characters")
+            normalized_topics = [" ".join(unicodedata.normalize("NFKC", topic).casefold().split())
+                                 for topic in topics]
+            if len(set(normalized_topics)) != len(normalized_topics):
+                raise ValidationError(f"{sid}: duplicate topic within slot")
+        if "difficulty" in slot and slot["difficulty"] not in ("easy", "medium", "hard"):
+            raise ValidationError(f"{sid}: unsupported difficulty")
         marks = as_decimal(slot.get("marks"), f"{sid} marks")
         if marks <= 0:
             raise ValidationError(f"{sid}: marks must be positive")

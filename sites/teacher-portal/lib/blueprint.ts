@@ -1,0 +1,87 @@
+/** Teacher-controlled, source-backed question planning helpers. */
+export type QuestionType = "mcq" | "short_answer";
+export type BloomLevel = "remember" | "understand" | "apply" | "analyze" | "evaluate";
+export type Difficulty = "easy" | "medium" | "hard";
+export type Slot = { id: string; type: QuestionType; marks: number; bloom: BloomLevel; topics: string[]; difficulty: Difficulty; source_quote: string; reason?: string; suggested_marks?: string };
+export const BLOOM_LEVELS: BloomLevel[] = ["remember", "understand", "apply", "analyze", "evaluate"];
+export const MAX_SLOTS = 20;
+
+export function createSlots(mcqCount: number, shortCount: number): Slot[] {
+  if (![mcqCount, shortCount].every(n => Number.isSafeInteger(n) && n >= 0) || mcqCount + shortCount < 1 || mcqCount + shortCount > MAX_SLOTS) throw new Error("Choose between 1 and 20 questions in total.");
+  return Array.from({length: mcqCount + shortCount}, (_, index) => {
+    const type: QuestionType = index < mcqCount ? "mcq" : "short_answer";
+    return {id:`q${index + 1}`, type, marks:type === "mcq" ? 1 : 2, bloom:type === "mcq" ? "remember" : "understand", difficulty:"medium", topics:[], source_quote:""};
+  });
+}
+
+/** Build exact-sum decimal weights while preserving each teacher-assigned slot level. */
+export function bloomWeights(slots: Slot[]): Record<BloomLevel, string> {
+  if (!slots.length) throw new Error("Add at least one question.");
+  const counts = BLOOM_LEVELS.map(level => slots.filter(slot => slot.bloom === level).length);
+  const units = counts.map(count => Math.floor(count * 1_000_000 / slots.length));
+  const remainder = 1_000_000 - units.reduce((a,b) => a+b, 0);
+  const ranked = counts.map((count,index) => ({index, fraction:(count * 1_000_000) % slots.length})).sort((a,b) => b.fraction - a.fraction || a.index - b.index);
+  for (let i = 0; i < remainder; i++) units[ranked[i].index]++;
+  return Object.fromEntries(BLOOM_LEVELS.map((level,index) => [level,(units[index] / 1_000_000).toFixed(6)])) as Record<BloomLevel,string>;
+}
+
+export function validateBlueprint(source: string, slots: Slot[], targetMarks: number): string[] {
+  const errors: string[] = [];
+  if (!source.trim()) errors.push("Add source text.");
+  if (!slots.length || slots.length > MAX_SLOTS) errors.push("Choose between 1 and 20 questions.");
+  if (!Number.isSafeInteger(targetMarks) || targetMarks < 1) errors.push("Enter a positive whole-number marks target.");
+  if (slots.some(slot => !Number.isSafeInteger(slot.marks) || slot.marks < 1 || slot.marks > 10)) errors.push("Each question needs 1 to 10 whole marks.");
+  if (slots.some(slot => !slot.topics.length || slot.topics.length > 5 || slot.topics.some(topic => !topic.trim() || topic.length > 200) || new Set(slot.topics.map(topic => topic.normalize("NFKC").trim().toLocaleLowerCase())).size !== slot.topics.length)) errors.push("Give every question one or more distinct topics.");
+  if (slots.some(slot => !slot.source_quote.trim() || slot.source_quote.length > 1500 || !source.includes(slot.source_quote))) errors.push("Give each question an exact source excerpt as evidence.");
+  if (slots.reduce((sum, slot) => sum + slot.marks, 0) !== targetMarks) errors.push("Question marks do not match the paper target.");
+  return errors;
+}
+
+/** Simple text excerpts only; these are not AI suggestions or verified concepts. */
+export function sourceSuggestions(source: string): string[] {
+  return source.split(/(?<=[.!?])\s+|\n+/).map(text => text.trim()).filter(text => text.length >= 15 && text.length <= 200).slice(0, 20);
+}
+
+/** Keep existing slots and their drafts when the teacher changes question counts. */
+export function reconcileSlots(existing: Slot[], mcqCount: number, shortCount: number, suggestions: string[]): Slot[] {
+  createSlots(mcqCount, shortCount); // Validate counts before changing anything.
+  const retained = (["mcq", "short_answer"] as QuestionType[]).flatMap(type => existing.filter(slot => slot.type === type).slice(0, type === "mcq" ? mcqCount : shortCount));
+  let next = Math.max(0,...existing.map(slot => /^q[0-9]+$/.test(slot.id) ? Number(slot.id.slice(1)) : 0)) + 1;
+  const result: Slot[] = [];
+  for (const [type, count] of [["mcq", mcqCount], ["short_answer", shortCount]] as [QuestionType, number][]) {
+    const old = retained.filter(slot => slot.type === type);
+    for (let i = 0; i < count; i++) {
+      if (old[i]) { result.push(old[i]); continue; }
+      const excerpt = suggestions[result.length] || "";
+      result.push({id:`q${next++}`,type,marks:type === "mcq" ? 1 : 2,bloom:type === "mcq" ? "remember" : "understand",difficulty:"medium",topics:excerpt ? [excerpt] : [],source_quote:excerpt});
+    }
+  }
+  return result;
+}
+
+export function forbiddenMcqOption(option: string): boolean {
+  const normalized = option.normalize("NFKC").toLocaleLowerCase().replace(/[^a-z0-9\s]/g, "").trim().replace(/\s+/g," ");
+  return ["all of the above", "all of above", "none of the above", "none of above"].includes(normalized);
+}
+
+/** Verify exact decimal weights and the engine's largest-remainder allocation. */
+export function weightsMatchSlots(value: unknown, slots: Slot[]): boolean {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const weights = value as Record<string,unknown>;
+  if (Object.keys(weights).length !== BLOOM_LEVELS.length) return false;
+  const units: number[] = [];
+  for (const level of BLOOM_LEVELS) {
+    const raw = weights[level];
+    if (typeof raw !== "string" && typeof raw !== "number") return false;
+    const text = String(raw);
+    if (!/^(?:0(?:\.\d{1,6})?|1(?:\.0{1,6})?)$/.test(text)) return false;
+    const [whole,fraction=""] = text.split(".");
+    units.push(Number(whole)*1_000_000 + Number(fraction.padEnd(6,"0")));
+  }
+  if (units.reduce((sum,x)=>sum+x,0) !== 1_000_000) return false;
+  const counts = units.map(unit=>Math.floor(unit*slots.length/1_000_000));
+  const remainder = slots.length - counts.reduce((sum,x)=>sum+x,0);
+  const ranked = units.map((unit,index)=>({index,fraction:(unit*slots.length)%1_000_000})).sort((a,b)=>b.fraction-a.fraction || a.index-b.index);
+  for(let i=0;i<remainder;i++) counts[ranked[i].index]++;
+  return BLOOM_LEVELS.every((level,index)=>slots.filter(slot=>slot.bloom===level).length===counts[index]);
+}

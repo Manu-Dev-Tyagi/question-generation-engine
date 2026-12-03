@@ -16,3 +16,6 @@
 .source-library { border: 1px solid #dfe5df; border-radius: 10px; padding: 1rem; margin: 1rem 0; }
 .source-library input { margin: 0.4rem 0; }
 .source-library p { font-size: 0.875rem; line-height: 1.5; }
+.requirements-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; margin: .75rem 0; }
+.requirements-grid input, .requirements-grid select { width: 100%; margin-top: .4rem; }
+@media (max-width: 600px) { .requirements-grid { grid-template-columns: 1fr; } }
