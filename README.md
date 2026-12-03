@@ -21,7 +21,7 @@ Model adapters send source content to third-party APIs and may incur charges, de
 
 ## Current boundaries
 
-No PDF ingestion, portal integration with Supabase, durable audit history or production authentication is included. The teacher portal and locally generated textbook outputs are not in this initial PR. Use only authorized source material and do not include student data in POC inputs. A real pilot needs subject-expert evaluation, data access controls and whole-paper approval.
+No automatic PDF ingestion from the portal, durable audit history or production authentication is included. The teacher portal and locally generated textbook outputs are not in this initial PR. Use only authorized source material and do not include student data in POC inputs. A real pilot needs subject-expert evaluation, data access controls and whole-paper approval.
 
 ## Supabase sources and embeddings
 
@@ -77,3 +77,7 @@ To index teacher-checked passages and search them, obtain a Supabase authenticat
 
 Supabase receives the passage text and locally computed vectors. The access token must be refreshed by the user when it expires. This CLI does not provide sign-in, PDF image OCR, or a direct hosted-portal connection to the local model. Search results and extracted pages should be independently checked by a teacher. Existing Gemini/OpenAI generation and review features may incur costs; do not use them when operating under a zero-spend requirement.
 
+
+## Local teacher portal
+
+The portal has a Supabase source-library panel that signs an existing user in with a passwordless email link and loads that user's indexed passages under row-level security. Configure `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in the ignored portal `.dev.vars` alongside the existing Gemini key; never use a service-role key. Start the portal on `http://localhost:3000/`, request an email sign-in link, and open it in the same browser. PDF extraction and embedding/indexing remain separate CLI steps. Drafts and review decisions remain in browser memory until downloaded. Gemini calls may incur charges depending on the provider account; verify free-tier and billing settings before using them. Browser sign-in and source selection still need an end-to-end check with a real session.
