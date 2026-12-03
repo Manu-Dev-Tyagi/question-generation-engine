@@ -14,6 +14,14 @@ test('restores partial draft, version and recorded manual review',()=>{
   assert.deepEqual(Object.keys(d.items),['q1']);
 });
 test('accepts old portal files without topic metadata',()=>{ const d=sample(); delete d.metadata; assert.equal(parsePortalDraft(JSON.stringify(d)).topic,'Untitled topic'); });
+test('preserves question design and curriculum context in exported drafts',()=>{
+  const d=sample(); Object.assign(d.metadata,{subject:'Maths',grade:'10',board:'CBSE'});
+  Object.assign(d.plan.slots[2],{format:'numerical',skill:'calculate',style:'real_world'});
+  const restored=parsePortalDraft(JSON.stringify(d));
+  assert.equal(restored.subject,'Maths');assert.equal(restored.grade,'10');assert.equal(restored.board,'CBSE');
+  assert.equal(restored.slots[2].format,'numerical');assert.equal(restored.slots[2].skill,'calculate');assert.equal(restored.slots[2].style,'real_world');
+  d.plan.slots[2].format='assertion_reason';assert.throws(()=>parsePortalDraft(JSON.stringify(d)));
+});
 test('rejects malformed JSON, foreign formats and inconsistent approvals',()=>{
   assert.throws(()=>parsePortalDraft('{'));
   for(const mutate of [d=>d.plan.slots.pop(),d=>d.plan.slots[0].marks=true,d=>d.items.q1.approved_version=1,d=>d.items.q1.quote='invented',d=>d.items.q1.options=['a'],d=>d.items.extra={}] ){

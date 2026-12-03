@@ -1,7 +1,7 @@
-import { BLOOM_LEVELS, MAX_SLOTS, forbiddenMcqOption, weightsMatchSlots, type Slot } from "./blueprint";
+import { BLOOM_LEVELS, FORMATS, SKILLS, STYLES, MAX_SLOTS, formatType, matchesFormat, forbiddenMcqOption, weightsMatchSlots, type Slot } from "./blueprint";
 export type { Slot } from "./blueprint";
 export type Item = { question: string; answer: string; quote: string; options?: string[]; version: number; teacher_approved?: boolean; approved_version?: number; reviewer?: string };
-export type PortalDraft = { source: string; topic: string; slots: Slot[]; items: Record<string, Item>; targetMarks: number; sourcePage: {pdfPage:number|null; printedPage:string|null}|null };
+export type PortalDraft = { source: string; topic: string; subject:string; grade:string; board:string; slots: Slot[]; items: Record<string, Item>; targetMarks: number; sourcePage: {pdfPage:number|null; printedPage:string|null}|null };
 const object = (value: unknown): Record<string, unknown> | null => value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
 const fail = (message: string): never => { throw new Error(message); };
 
@@ -26,10 +26,12 @@ export function parsePortalDraft(text: string): PortalDraft {
     if (!topics.length || topics.length > 5 || topics.some(t => typeof t !== "string" || !t.trim() || t.length > 200) || new Set(topics.map(t => (t as string).normalize("NFKC").trim().toLocaleLowerCase())).size !== topics.length) return fail("A question has invalid topics.");
     const difficulty = slot.difficulty ?? "medium";
     if (!["easy","medium","hard"].includes(String(difficulty))) return fail("A question has invalid difficulty.");
+    const format = slot.format ?? slot.type, skill = slot.skill ?? (slot.type === "mcq" ? "recall" : "explain"), style = slot.style ?? "direct";
+    if (!FORMATS.includes(format as Slot["format"] & string) || formatType(format as NonNullable<Slot["format"]>) !== slot.type || !SKILLS.includes(skill as NonNullable<Slot["skill"]>) || !STYLES.includes(style as NonNullable<Slot["style"]>)) return fail("A question has an invalid format, skill or style.");
     const sourceQuote = typeof slot.source_quote === "string" ? slot.source_quote : "";
     if (sourceQuote && (sourceQuote.length > 1500 || !sourceText.includes(sourceQuote))) return fail("A source excerpt does not match the source text.");
     ids.add(slot.id);
-    return {id:slot.id, type:slot.type as Slot["type"], marks, bloom:slot.bloom as Slot["bloom"], difficulty:difficulty as Slot["difficulty"], topics:topics as string[], source_quote:sourceQuote};
+    return {id:slot.id, type:slot.type as Slot["type"], format:format as Slot["format"],skill:skill as Slot["skill"],style:style as Slot["style"], marks, bloom:slot.bloom as Slot["bloom"], difficulty:difficulty as Slot["difficulty"], topics:topics as string[], source_quote:sourceQuote};
   });
   if (!weightsMatchSlots(plan.bloom_weights,slots)) return fail("Bloom weights do not match the question plan.");
   if (slots.reduce((sum, slot) => sum + slot.marks,0) !== targetMarks) return fail("The question marks do not match the paper total.");
@@ -43,7 +45,7 @@ export function parsePortalDraft(text: string): PortalDraft {
     const clean: Item = {question:item.question,answer:item.answer,quote:item.quote,version:item.version as number};
     if (slot.type === "mcq") clean.options = item.options as string[];
     if (item.teacher_approved === true) {
-      if (item.approved_version !== item.version || typeof item.reviewer !== "string" || !item.reviewer.trim() || !item.question.trim() || !item.answer.trim() || !item.quote.trim() || !sourceText.includes(item.quote) || (slot.type === "mcq" && (!clean.options!.every(o=>o.trim() && !forbiddenMcqOption(o)) || new Set(clean.options!.map(o=>o.trim().toLocaleLowerCase())).size !== 4 || !clean.options!.includes(item.answer)))) return fail(`Question ${id} has an invalid recorded review.`);
+      if (item.approved_version !== item.version || typeof item.reviewer !== "string" || !item.reviewer.trim() || !item.question.trim() || !matchesFormat(slot.format ?? slot.type,item.question) || !item.answer.trim() || !item.quote.trim() || !sourceText.includes(item.quote) || (slot.type === "mcq" && (!clean.options!.every(o=>o.trim() && !forbiddenMcqOption(o)) || new Set(clean.options!.map(o=>o.trim().toLocaleLowerCase())).size !== 4 || !clean.options!.includes(item.answer)))) return fail(`Question ${id} has an invalid recorded review.`);
       clean.teacher_approved = true; clean.approved_version = clean.version; clean.reviewer = item.reviewer;
     } else if (item.teacher_approved !== undefined && item.teacher_approved !== false) return fail(`Question ${id} has an invalid review status.`);
     items[id] = clean;
@@ -53,5 +55,6 @@ export function parsePortalDraft(text: string): PortalDraft {
   if (printedPage != null && typeof printedPage !== "string") return fail("The printed page reference is invalid.");
   const sourcePage = pdfPage != null || printedPage != null ? {pdfPage:(pdfPage as number | null) ?? null, printedPage:(printedPage as string | null) ?? null} : null;
   const metadata = object(root.metadata);
-  return {source:source.text,sourcePage,topic:typeof metadata?.topic === "string" && metadata.topic.length <= 200 ? metadata.topic : "Untitled topic",slots,items,targetMarks};
+  const context = (key:string) => typeof metadata?.[key] === "string" && (metadata[key] as string).length <= 100 ? metadata[key] as string : "";
+  return {source:source.text,sourcePage,topic:typeof metadata?.topic === "string" && metadata.topic.length <= 200 ? metadata.topic : "Untitled topic",subject:context("subject"),grade:context("grade"),board:context("board"),slots,items,targetMarks};
 }

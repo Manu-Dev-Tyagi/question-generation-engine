@@ -1,6 +1,8 @@
 import { env } from "cloudflare:workers";
 import { authFailure, requestAuth } from "../../../lib/server-auth";
 import { readBoundedText } from "../../../lib/request-body";
+import { parseDesign } from "../../../lib/question-design";
+import { educationalContext, requestGemini } from "../../../lib/gemini-provider";
 
 type Slot = { id: string; type: string; marks: number; bloom: string };
 type Suggestion = { id: string; topics: string[]; difficulty: string; source_quote: string; reason: string; suggested_marks?: string };
@@ -10,13 +12,15 @@ export async function POST(request: Request) {
   const failure = authFailure(await requestAuth(request));
   if (failure) return failure;
   if (!(request.headers.get("content-type") || "").toLowerCase().startsWith("application/json")) return Response.json({ error: "Invalid request type." }, { status: 415 });
-  let body: { source?: unknown; slots?: unknown };
+  let body: { source?: unknown; slots?: unknown; [key:string]:unknown };
   try { body = JSON.parse(await readBoundedText(request, 35000)); } catch { return Response.json({ error: "Invalid or oversized request." }, { status: 400 }); }
+  if (!body || typeof body !== "object" || Array.isArray(body)) return Response.json({error:"Invalid request."},{status:400});
   const source = typeof body?.source === "string" ? body.source.trim() : "";
   const slots = Array.isArray(body?.slots) ? body.slots as Slot[] : [];
-  if (!source || source.length > 20000 || !slots.length || slots.length > 20 || slots.some(slot =>
+  const context = educationalContext(body);
+  if (!context || !source || source.length > 20000 || !slots.length || slots.length > 20 || slots.some(slot =>
     !slot || typeof slot.id !== "string" || !/^[a-zA-Z0-9_-]{1,50}$/.test(slot.id) ||
-    !["mcq", "short_answer"].includes(slot.type) || !["remember", "understand", "apply", "analyze", "evaluate"].includes(slot.bloom) ||
+    !parseDesign(slot as unknown as Record<string,unknown>) || !["remember", "understand", "apply", "analyze", "evaluate"].includes(slot.bloom) ||
     !Number.isInteger(slot.marks) || slot.marks < 1 || slot.marks > 10) || new Set(slots.map(slot => slot.id)).size !== slots.length) {
     return Response.json({ error: "Check the source and question requirements." }, { status: 400 });
   }
@@ -28,11 +32,7 @@ export async function POST(request: Request) {
   try {
     for (let offset = 0; offset < slots.length; offset += 4) {
       const batch = slots.slice(offset, offset + 4);
-      const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent", {
-        method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": config.GEMINI_API_KEY },
-        body: JSON.stringify({ systemInstruction: { parts: [{ text: instruction }] }, contents: [{ parts: [{ text: JSON.stringify({ source, slots: batch }) }] }], generationConfig: { responseMimeType: "application/json", maxOutputTokens: 4096 } }),
-        signal: AbortSignal.timeout(60000),
-      });
+      const response = await requestGemini(config.GEMINI_API_KEY,{ systemInstruction: { parts: [{ text: instruction }] }, contents: [{ parts: [{ text: JSON.stringify({ source, slots: batch, ...context }) }] }], generationConfig: { responseMimeType: "application/json", maxOutputTokens: 4096 } });
       if (response.status === 429) return Response.json({ error: "The free-tier model limit was reached. Wait a little, then retry suggestions." }, { status: 429 });
       if (!response.ok) throw new Error("Provider request failed.");
       const data = await response.json() as { candidates?: Array<{ finishReason?: string; content?: { parts?: Array<{ text?: string; thought?: boolean }> } }> };

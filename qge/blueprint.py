@@ -8,7 +8,8 @@ from collections import Counter
 from copy import deepcopy
 from decimal import Decimal
 
-from .core import BLOOM_LEVELS, QUESTION_TYPES, ValidationError, allocate_bloom, as_decimal, validate_plan
+from .core import (BLOOM_LEVELS, QUESTION_TYPES, ValidationError, allocate_bloom, as_decimal,
+                   validate_plan, validate_question_design)
 
 DIFFICULTIES = ("easy", "medium", "hard")
 MAX_SLOTS = 100
@@ -33,17 +34,24 @@ def _requirements(request):
     if not isinstance(specs, list) or not specs:
         raise ValidationError("at least one question type is required")
     counts, clean_specs, marks_total = {}, [], Decimal("0")
+    seen_designs = set()
     for spec in specs:
         if not isinstance(spec, dict) or spec.get("type") not in QUESTION_TYPES:
             raise ValidationError("unsupported question type")
         kind, count = spec["type"], spec.get("count")
-        if kind in counts or type(count) is not int or count < 1:
-            raise ValidationError("question types must be unique with positive integer counts")
+        validate_question_design(spec, kind)
+        design = tuple((field, spec.get(field)) for field in ("format", "skill", "style"))
+        if type(count) is not int or count < 1:
+            raise ValidationError("question designs must have positive integer counts")
         marks = as_decimal(spec.get("marks"), f"{kind} marks")
         if marks <= 0:
             raise ValidationError("marks must be positive")
-        counts[kind] = count
-        clean_specs.append((kind, count, str(marks)))
+        if (kind, design, marks) in seen_designs:
+            raise ValidationError("question designs with the same marks must be unique")
+        seen_designs.add((kind, design, marks))
+        counts[kind] = counts.get(kind, 0) + count
+        dimensions = {field: spec[field] for field in ("format", "skill", "style") if field in spec}
+        clean_specs.append((kind, count, str(marks), dimensions))
         marks_total += count * marks
     count = sum(counts.values())
     if count > MAX_SLOTS:
@@ -70,10 +78,11 @@ def build_blueprint(request, proposer):
         raise ValidationError("proposer must be callable")
     levels = [level for level in BLOOM_LEVELS for _ in range(quotas[level])]
     fixed = []
-    for kind, count, marks in specs:
+    for kind, count, marks, dimensions in specs:
         for _ in range(count):
             index = len(fixed)
-            fixed.append({"id": f"q{index + 1}", "type": kind, "marks": marks, "bloom": levels[index]})
+            fixed.append({"id": f"q{index + 1}", "type": kind, "marks": marks,
+                          "bloom": levels[index], **deepcopy(dimensions)})
     payload = {"sources": deepcopy(request["sources"]), "slots": deepcopy(fixed)}
     try:
         response = proposer(payload)

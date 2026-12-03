@@ -53,6 +53,10 @@ def local_generator(request, *, model, transport=_local_open):
         "Return a JSON object with strings question, answer, quote. The quote must be "
         "an exact substring of the source. For an MCQ, provide four distinct options "
         "and make answer exactly one option. Address all assigned topics where possible. "
+        "Honor the slot's format, skill and style independently and match assigned marks. "
+        "For assertion_reason label Assertion and Reason; for matching label Column A "
+        "and Column B; for fill_blank include a visible blank such as ____. "
+        "Never invent missing source facts. "
         "Do not include teacher approval. If revising, address feedback in previous_item."
     )
     content = json.dumps({"slot": request.slot, "source": request.source_text,

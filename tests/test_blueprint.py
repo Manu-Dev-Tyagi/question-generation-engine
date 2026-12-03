@@ -134,6 +134,46 @@ class BlueprintTests(unittest.TestCase):
             slot.pop("difficulty")
         self.assertEqual(validate_plan(legacy)["slot_count"], 2)
 
+    def test_question_dimensions_are_preserved_and_fixed(self):
+        request = copy.deepcopy(REQUEST)
+        request["type_specs"][0].update(format="assertion_reason", skill="argue", style="source")
+        request["type_specs"][1].update(format="numerical", skill="calculate", style="real_world")
+
+        def untrusted(payload):
+            self.assertEqual(payload["slots"][0]["format"], "assertion_reason")
+            payload["slots"][0]["skill"] = "recall"
+            return proposer(payload)
+
+        blueprint = build_blueprint(request, untrusted)
+        first, second = blueprint["plan"]["slots"]
+        self.assertEqual((first["format"], first["skill"], first["style"]), ("assertion_reason", "argue", "source"))
+        self.assertEqual((second["format"], second["skill"], second["style"]), ("numerical", "calculate", "real_world"))
+        self.assertTrue(preflight_blueprint(blueprint)["valid"])
+
+    def test_different_formats_can_share_a_base_type(self):
+        request = copy.deepcopy(REQUEST)
+        request["type_specs"] = [{"type": "short_answer", "format": "numerical", "count": 1, "marks": "1"},
+                                 {"type": "short_answer", "format": "long_answer", "count": 1, "marks": "2"}]
+        blueprint = build_blueprint(request, proposer)
+        self.assertEqual(blueprint["requirements"]["type_counts"], {"short_answer": 2})
+        self.assertTrue(preflight_blueprint(blueprint)["valid"])
+
+    def test_same_format_can_have_different_marks(self):
+        request = copy.deepcopy(REQUEST)
+        request["type_specs"] = [{"type": "short_answer", "format": "numerical", "count": 1, "marks": "1"},
+                                 {"type": "short_answer", "format": "numerical", "count": 1, "marks": "2"}]
+        blueprint = build_blueprint(request, proposer)
+        self.assertEqual([slot["marks"] for slot in blueprint["plan"]["slots"]], ["1", "2"])
+        self.assertTrue(preflight_blueprint(blueprint)["valid"])
+
+    def test_unknown_or_mismatched_question_dimensions_are_rejected(self):
+        for field, value in (("format", "invented"), ("format", "numerical"),
+                             ("skill", "unknown"), ("style", "unknown")):
+            request = copy.deepcopy(REQUEST)
+            request["type_specs"][0][field] = value
+            with self.subTest(field=field, value=value), self.assertRaises(ValidationError):
+                build_blueprint(request, proposer)
+
 
 if __name__ == "__main__":
     unittest.main()

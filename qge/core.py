@@ -11,6 +11,25 @@ import re
 
 BLOOM_LEVELS = ("remember", "understand", "apply", "analyze", "evaluate")
 QUESTION_TYPES = ("mcq", "short_answer")
+QUESTION_FORMATS = ("mcq", "short_answer", "long_answer", "very_short_answer",
+                    "assertion_reason", "case_based", "numerical", "matching", "fill_blank")
+QUESTION_SKILLS = ("recall", "explain", "apply", "compare", "calculate", "infer", "argue", "interpret", "prove")
+QUESTION_STYLES = ("direct", "scenario", "data", "source", "real_world", "multi_step")
+
+
+def validate_question_design(design, label="question"):
+    """Validate optional teacher-chosen dimensions without inferring semantic quality."""
+    kind = design.get("type")
+    if "format" in design:
+        question_format = design["format"]
+        if question_format not in QUESTION_FORMATS:
+            raise ValidationError(f"{label}: unsupported question format")
+        expected_type = "mcq" if question_format in ("mcq", "assertion_reason") else "short_answer"
+        if kind != expected_type:
+            raise ValidationError(f"{label}: question format is incompatible with its type")
+    for field, choices in (("skill", QUESTION_SKILLS), ("style", QUESTION_STYLES)):
+        if field in design and design[field] not in choices:
+            raise ValidationError(f"{label}: unsupported question {field}")
 
 
 class ValidationError(ValueError):
@@ -79,6 +98,7 @@ def validate_plan(plan):
         seen.add(sid)
         if slot.get("type") not in QUESTION_TYPES or slot.get("bloom") not in BLOOM_LEVELS:
             raise ValidationError(f"{sid}: unsupported question type or Bloom level")
+        validate_question_design(slot, sid)
         if not isinstance(slot.get("source_id"), str) or slot["source_id"] not in source_map:
             raise ValidationError(f"{sid}: unknown source")
         if "concept" in slot:
@@ -126,6 +146,19 @@ def check_item(slot, source, item):
     quote = item.get("quote")
     if isinstance(quote, str) and quote.strip() and quote not in source["text"]:
         errors.append("quote does not occur in assigned source")
+    question = item.get("question")
+    if isinstance(question, str):
+        question_format = slot.get("format", slot.get("type"))
+        if question_format == "assertion_reason" and not all(
+                re.search(r"\b" + label + r"\b", question, re.IGNORECASE)
+                for label in ("assertion", "reason")):
+            errors.append("assertion-reason requires a labelled assertion and reason")
+        if question_format == "matching" and not all(
+                re.search(r"\bcolumn\s+" + label + r"\b", question, re.IGNORECASE)
+                for label in ("a", "b")):
+            errors.append("matching requires Column A and Column B")
+        if question_format == "fill_blank" and not re.search(r"_{2,}|\[blank\]|\(blank\)|\.{3,}|…", question, re.IGNORECASE):
+            errors.append("fill-in-the-blank requires a visible blank")
     if slot["type"] == "mcq":
         options = item.get("options")
         if not isinstance(options, list) or len(options) != 4 or any(not isinstance(option, str) or not option.strip() for option in options):
