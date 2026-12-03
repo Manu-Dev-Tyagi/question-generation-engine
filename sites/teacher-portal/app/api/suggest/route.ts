@@ -1,13 +1,14 @@
 import { env } from "cloudflare:workers";
-import { getChatGPTUser } from "../../chatgpt-auth";
+import { authFailure, requestAuth } from "../../../lib/server-auth";
 import { readBoundedText } from "../../../lib/request-body";
 
 type Slot = { id: string; type: string; marks: number; bloom: string };
 type Suggestion = { id: string; topics: string[]; difficulty: string; source_quote: string; reason: string; suggested_marks?: string };
 
 export async function POST(request: Request) {
-  if (!await getChatGPTUser()) return Response.json({ error: "Please sign in to suggest topics." }, { status: 401 });
   if (request.headers.get("origin") !== new URL(request.url).origin) return Response.json({ error: "Invalid request origin." }, { status: 403 });
+  const failure = authFailure(await requestAuth(request));
+  if (failure) return failure;
   if (!(request.headers.get("content-type") || "").toLowerCase().startsWith("application/json")) return Response.json({ error: "Invalid request type." }, { status: 415 });
   let body: { source?: unknown; slots?: unknown };
   try { body = JSON.parse(await readBoundedText(request, 35000)); } catch { return Response.json({ error: "Invalid or oversized request." }, { status: 400 }); }

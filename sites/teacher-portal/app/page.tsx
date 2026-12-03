@@ -1,18 +1,18 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { z } from "zod";
 import { BookOpen, Check, Download, GraduationCap, LoaderCircle, Plus, Sparkles, Upload } from "lucide-react";
 import { bloomWeights, forbiddenMcqOption, reconcileSlots, sourceSuggestions, validateBlueprint, type Slot } from "../lib/blueprint";
 import { parsePortalDraft, type Item } from "../lib/draft";
 import { parseSourceChoices, type SourceChoice } from "../lib/source-import";
 import { SourceLibrary } from "./components/SourceLibrary";
+import { useAuth } from "./components/AuthProvider";
 
 const initialSource = "Green plants make carbohydrates from carbon dioxide and water through photosynthesis, using sunlight and chlorophyll. Chlorophyll absorbs light energy. Carbon dioxide enters leaves through pores called stomata. Stomata can close to reduce water loss. Roots take up water from the soil.";
 const slotSchema = z.object({id:z.string().min(1).max(50),type:z.enum(["mcq","short_answer"]),marks:z.number().finite(),bloom:z.enum(["remember","understand","apply","analyze","evaluate"]),difficulty:z.enum(["easy","medium","hard"]),topics:z.array(z.string().max(200)).max(5),source_quote:z.string().max(1500),reason:z.string().max(500).optional(),suggested_marks:z.string().max(20).optional()});
 const itemSchema = z.object({question:z.string().max(20000),answer:z.string().max(20000),quote:z.string().max(20000),options:z.array(z.string().max(20000)).max(4).optional(),version:z.number().int().positive(),teacher_approved:z.boolean().optional(),approved_version:z.number().int().positive().optional(),reviewer:z.string().max(200).optional()});
 const savedSchema = z.object({source:z.string().max(20000),topic:z.string().max(200),mcqCount:z.number().finite(),shortCount:z.number().finite(),targetMarks:z.number().finite(),slots:z.array(slotSchema).max(20),items:z.record(itemSchema),phase:z.enum(["setup","plan","draft"]),active:z.string().max(50),reviewer:z.string().max(200),sourcePage:z.object({pdfPage:z.number().int().positive().nullable(),printedPage:z.string().max(200).nullable()}).nullable()});
-const autosaveKey = "question-studio-workspace-v1";
 const withoutApproval = (item: Item): Item => {
   const { teacher_approved, approved_version, reviewer, ...rest } = item;
   void teacher_approved; void approved_version; void reviewer;
@@ -37,6 +37,9 @@ function cleanGeneratedItem(value: unknown, source: string, slot: Slot, version:
 }
 
 export default function Home() {
+  const { client, session, loading: authLoading, error: authError, openAuth, signOut } = useAuth();
+  const signedIn = !!session;
+  const autosaveKey = `question-studio-workspace-v2:${session?.user.id ?? "guest"}`;
   const [source, setSource] = useState(initialSource), [topic, setTopic] = useState("Photosynthesis");
   const [mcqCount, setMcqCount] = useState(2), [shortCount, setShortCount] = useState(2), [targetMarks, setTargetMarks] = useState(6);
   const [slots, setSlots] = useState<Slot[]>([]), [items, setItems] = useState<Record<string,Item>>({});
@@ -44,9 +47,8 @@ export default function Home() {
   const [notice, setNotice] = useState(""), [busy, setBusy] = useState(false), [modelAvailable, setModelAvailable] = useState(false), [feedback, setFeedback] = useState("");
   const [generationProgress, setGenerationProgress] = useState("");
   const [storageReady, setStorageReady] = useState(false), [storageFailed, setStorageFailed] = useState(false);
-  const [signedIn, setSignedIn] = useState(true);
+  const [storageOwner, setStorageOwner] = useState<string | null>(null);
   const [sourceChoices, setSourceChoices] = useState<SourceChoice[]>([]), [sourcePage, setSourcePage] = useState<{pdfPage:number|null;printedPage:string|null}|null>(null);
-  const suggestions = useMemo(()=>sourceSuggestions(source),[source]);
   const errors = validateBlueprint(source,slots,targetMarks);
   if (slots.filter(slot=>slot.type==="mcq").length !== mcqCount || slots.filter(slot=>slot.type==="short_answer").length !== shortCount) errors.push("Question counts changed. Update the plan to match.");
   const total = slots.reduce((sum,slot)=>sum+slot.marks,0);
@@ -55,6 +57,10 @@ export default function Home() {
   const selected = slots.find(slot=>slot.id===active), item = selected ? items[selected.id] : undefined;
 
   useEffect(()=>{
+    if (authLoading) return;
+    // Restore browser storage when the authenticated account changes.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setStorageReady(false);
     try {
       const raw = localStorage.getItem(autosaveKey);
       if (raw) {
@@ -69,12 +75,15 @@ export default function Home() {
         setSource(data.source);setTopic(data.topic);setMcqCount(data.mcqCount);setShortCount(data.shortCount);setTargetMarks(data.targetMarks);
         setSlots(data.slots);setItems(restored);setPhase(data.phase);setActive(data.active);setReviewer(data.reviewer);setSourcePage(data.sourcePage);
         setNotice("Restored your last saved work from this browser.");
+      } else {
+        setSource(initialSource);setTopic("Photosynthesis");setMcqCount(2);setShortCount(2);setTargetMarks(6);
+        setSlots([]);setItems({});setPhase("setup");setActive("");setReviewer("");setSourcePage(null);
       }
     } catch { setStorageFailed(true); }
-    setStorageReady(true);
-  },[]);
+    setStorageOwner(autosaveKey);setStorageReady(true);
+  },[authLoading, autosaveKey]);
   useEffect(()=>{
-    if (!storageReady) return;
+    if (!storageReady || storageOwner !== autosaveKey) return;
     const timer = window.setTimeout(()=>{
       try {
         const workspace = {source,topic,mcqCount,shortCount,targetMarks,slots,items,phase,active,reviewer,sourcePage};
@@ -83,16 +92,23 @@ export default function Home() {
       } catch { setStorageFailed(true); }
     },500);
     return ()=>window.clearTimeout(timer);
-  },[storageReady,source,topic,mcqCount,shortCount,targetMarks,slots,items,phase,active,reviewer,sourcePage]);
+  },[storageReady,storageOwner,autosaveKey,source,topic,mcqCount,shortCount,targetMarks,slots,items,phase,active,reviewer,sourcePage]);
 
   useEffect(()=>{
     let active = true;
-    fetch("/api/model-status",{cache:"no-store",signal:AbortSignal.timeout(3000)})
+    if (!session) return;
+    fetch("/api/model-status",{cache:"no-store",headers:{Authorization:`Bearer ${session.access_token}`},signal:AbortSignal.timeout(8000)})
       .then(r=>r.ok?r.json():null)
-      .then(data=>{if(active && data && typeof data === "object") { const status=data as {available?:boolean;signedIn?:boolean}; setModelAvailable(status.available===true); setSignedIn(status.signedIn!==false); }})
+      .then(data=>{if(active && data && typeof data === "object") { const status=data as {available?:boolean;signedIn?:boolean}; setModelAvailable(status.available===true && status.signedIn===true); }})
       .catch(()=>{});
     return ()=>{active=false;};
-  },[]);
+  },[session]);
+  async function authHeaders(): Promise<Record<string,string>> {
+    if (!client) throw new Error("Sign in to use AI drafting.");
+    const {data, error} = await client.auth.getSession();
+    if (error || !data.session?.access_token) throw new Error("Your session has expired. Please sign in again.");
+    return {"Content-Type":"application/json",Authorization:`Bearer ${data.session.access_token}`};
+  }
   function editSource(value:string) {
     setSourcePage(null); setSource(value); setNotice("");
     setItems(previous=>Object.fromEntries(Object.entries(previous).map(([id,value])=>[id,withoutApproval(value)])));
@@ -131,7 +147,7 @@ export default function Home() {
     try {
       const current = items[slot.id];
       const previous = current ? {question:current.question,answer:current.answer,quote:current.quote,...(current.options ? {options:current.options} : {})} : null;
-      const response = await fetch("/api/generate",{method:"POST",headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(90000),body:JSON.stringify({source,topics:slot.topics,type:slot.type,bloom:slot.bloom,difficulty:slot.difficulty,marks:slot.marks,...(instruction.trim() ? {feedback:instruction.trim()} : {}),...(previous ? {previous_item:previous} : {})})});
+      const response = await fetch("/api/generate",{method:"POST",headers:await authHeaders(),signal:AbortSignal.timeout(90000),body:JSON.stringify({source,topics:slot.topics,type:slot.type,bloom:slot.bloom,difficulty:slot.difficulty,marks:slot.marks,...(instruction.trim() ? {feedback:instruction.trim()} : {}),...(previous ? {previous_item:previous} : {})})});
       const result = await response.json() as Record<string, unknown>;
       if (!response.ok) throw new Error(typeof result.error === "string" ? result.error : "AI could not generate this question.");
       const candidate = cleanGeneratedItem(result,source,slot,(items[slot.id]?.version || 0)+1);
@@ -146,7 +162,7 @@ export default function Home() {
     if (Object.keys(items).length && !window.confirm("New suggestions change the plan and clear recorded reviews. Existing questions remain. Continue?")) return;
     setBusy(true); setNotice("");
     try {
-      const response = await fetch("/api/suggest",{method:"POST",headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(240000),body:JSON.stringify({source,slots:slots.map(({id,type,marks,bloom})=>({id,type,marks,bloom}))})});
+      const response = await fetch("/api/suggest",{method:"POST",headers:await authHeaders(),signal:AbortSignal.timeout(240000),body:JSON.stringify({source,slots:slots.map(({id,type,marks,bloom})=>({id,type,marks,bloom}))})});
       const data = await response.json() as {suggestions?:Array<Record<string,unknown>>;error?:string};
       const proposed = data.suggestions;
       if (!response.ok || !Array.isArray(proposed) || proposed.length!==slots.length) throw new Error(data.error || "AI could not suggest a complete plan.");
@@ -171,7 +187,7 @@ export default function Home() {
     for (const [index, slot] of missing.entries()) {
       setGenerationProgress(`Generating ${index + 1} of ${missing.length} missing questions`);
       try {
-        const response = await fetch("/api/generate",{method:"POST",headers:{"Content-Type":"application/json"},signal:AbortSignal.timeout(90000),body:JSON.stringify({source,topics:slot.topics,type:slot.type,bloom:slot.bloom,difficulty:slot.difficulty,marks:slot.marks})});
+        const response = await fetch("/api/generate",{method:"POST",headers:await authHeaders(),signal:AbortSignal.timeout(90000),body:JSON.stringify({source,topics:slot.topics,type:slot.type,bloom:slot.bloom,difficulty:slot.difficulty,marks:slot.marks})});
         const result = await response.json() as Record<string,unknown>;
         if (response.status===429) { failed.push(typeof result.error === "string" ? result.error : "Rate limit reached; retry remaining questions later."); break; }
         if (!response.ok) throw new Error(typeof result.error === "string" ? result.error : "Generation failed");
@@ -218,10 +234,10 @@ export default function Home() {
   }
   return <div className="shell">
     <aside className="sidebar"><div className="brand"><span className="brand-icon"><GraduationCap size={21}/></span><span>question<span className="brand-light">studio</span><small>TEACHER WORKSPACE</small></span></div><div className="side-label">WORKSPACE</div><div className="nav-active"><BookOpen size={17}/> Question builder</div><div className="side-bottom"><div className="side-help"><b>Teacher in control</b><p>Every question remains a draft until you review it.</p></div></div></aside>
-    <main className="main"><header className="topbar"><div className="breadcrumbs">WORKSPACE / QUESTION BUILDER</div><span className="private">Private workspace</span></header><div className="content">
+    <main className="main"><header className="topbar"><div className="breadcrumbs">WORKSPACE / QUESTION BUILDER</div>{signedIn ? <span className="private">{session.user.email} · <button className="outline" disabled={busy} onClick={()=>void signOut().catch(()=>setNotice("Could not sign out. Please try again."))}>Sign out</button></span> : <button className="outline" disabled={authLoading || !!authError} onClick={openAuth}>Sign in / Sign up</button>}</header><div className="content">
       <div className="heading"><div><div className="eyebrow">YOUR WORKSPACE / NEW PAPER</div><h1>Make questions <em>that matter.</em></h1><p>Set your requirements, review the plan, then build your draft.</p></div><div className="draft-actions"><label className="outline upload"><Upload size={16}/> Open draft<input aria-label="Open draft" type="file" accept=".json,application/json" disabled={busy} onChange={openDraft}/></label><button className="outline download" onClick={download} disabled={busy || !slots.length}><Download size={16}/> Download draft</button></div></div>
       <div className="steps"><div className={`step ${phase==="setup"?"current":""}`}><span>1</span><div><b>Source & requirements</b><small>Choose what to assess</small></div></div><div className="step-line"/><div className={`step ${phase==="plan"?"current":""}`}><span>2</span><div><b>Review the plan</b><small>Topics, marks & difficulty</small></div></div><div className="step-line"/><div className={`step ${phase==="draft"?"current":""}`}><span>3</span><div><b>Draft & review</b><small>Teacher approval</small></div></div></div>
-      <div className="session-note">{storageFailed ? "Browser autosave is unavailable or the draft is too large. Download your work to keep it." : "Your work is saved in this browser. Download a copy to move it to another device."}</div>
+      {authError && <p className="warning" role="alert">{authError}</p>}<div className="session-note">{storageFailed ? "Browser autosave is unavailable or the draft is too large. Download your work to keep it." : "Your work is saved in this browser for this account. Download a copy to move it to another device."}</div>
       <div className="workgrid"><section className="left"><div className="panel source-panel"><div className="section-heading"><div><div className="section-kicker">THE FOUNDATION</div><h2>Your source material</h2><p>Use material you have permission to share.</p></div></div>
         <label className="field-label" htmlFor="topic">TOPIC LABEL</label><input id="topic" value={topic} disabled={busy} onChange={event=>setTopic(event.target.value)} />
         <SourceLibrary disabled={busy} onSelect={passage=>selectSource(passage.content,passage.pdf_page,passage.printed_page)}/>
@@ -229,7 +245,7 @@ export default function Home() {
         {sourceChoices.length>0 && <div className="source-choices"><p>Check each passage against the original PDF.</p>{sourceChoices.map((choice,index)=><button key={index} className="outline" disabled={busy} onClick={()=>selectSource(choice.content,choice.page,choice.printedPage)}>PDF page {choice.page ?? "unknown"}: {choice.content.slice(0,100)}…</button>)}</div>}
         <label className="field-label" htmlFor="source">SOURCE TEXT {sourcePage?.pdfPage ? `(PDF page ${sourcePage.pdfPage})` : ""}</label><textarea id="source" rows={7} value={source} disabled={busy} onChange={event=>editSource(event.target.value)}/>
         <p className="review-disclaimer">Check extraction and evidence against the original. AI suggestions and drafting send your source text to Google Gemini. Your Google project controls billing and free-tier limits.</p>
-        {!signedIn && <p className="warning">AI drafting needs a preview sign-in. <a href="/signin-with-chatgpt">Sign in to this preview</a>. This is separate from the source library sign-in.</p>}
+        {!signedIn && <p className="warning">Sign in to use AI drafting and your source library. <button className="outline" onClick={openAuth}>Sign in</button></p>}
       </div>
       <div className="panel blueprint"><div className="section-heading compact"><div><div className="section-kicker">PAPER REQUIREMENTS</div><h2>Choose your questions</h2><p>Set counts and the paper marks target before reviewing the plan.</p></div></div>
         <div className="requirements-grid"><label className="field-label">MULTIPLE CHOICE<input type="number" min="0" max="20" value={mcqCount} disabled={busy} onChange={event=>changeCounts("mcq",Number(event.target.value))}/></label><label className="field-label">SHORT ANSWER<input type="number" min="0" max="20" value={shortCount} disabled={busy} onChange={event=>changeCounts("short_answer",Number(event.target.value))}/></label><label className="field-label">TOTAL MARKS<input type="number" min="1" max="200" value={targetMarks} disabled={busy} onChange={event=>setTargetMarks(Number(event.target.value))}/></label></div><p className="review-info">Choose 1–20 questions in total. Default marks are 1 per multiple choice and 2 per short answer; you can edit individual marks.</p>

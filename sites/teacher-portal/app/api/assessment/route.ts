@@ -1,11 +1,12 @@
 import { env } from "cloudflare:workers";
-import { getChatGPTUser } from "../../chatgpt-auth";
+import { authFailure, requestAuth } from "../../../lib/server-auth";
 import { preparePaper, safePaper, prompts, validateFindings, type ReviewKind } from "../../../lib/assessment";
 import { readBoundedText } from "../../../lib/request-body";
 
 export async function POST(request: Request) {
-  if (!await getChatGPTUser()) return Response.json({error:"Please sign in before requesting a review."},{status:401});
   if (request.headers.get("origin") !== new URL(request.url).origin) return Response.json({error:"Invalid request origin."},{status:403});
+  const failure = authFailure(await requestAuth(request));
+  if (failure) return failure;
   if (!(request.headers.get("content-type") || "").toLowerCase().startsWith("application/json")) return Response.json({error:"Invalid request type."},{status:415});
   let raw: string;
   try { raw = await readBoundedText(request, 100000); } catch { return Response.json({error:"Invalid or oversized request."},{status:400}); }

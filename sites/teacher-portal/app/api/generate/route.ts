@@ -1,13 +1,13 @@
 import { env } from "cloudflare:workers";
-import { getChatGPTUser } from "../../chatgpt-auth";
+import { authFailure, requestAuth } from "../../../lib/server-auth";
 import { forbiddenMcqOption } from "../../../lib/blueprint";
 import { readBoundedText } from "../../../lib/request-body";
 
 export async function POST(request: Request) {
-  const user = await getChatGPTUser();
-  if (!user) return Response.json({ error: "Please sign in to generate questions." }, { status: 401 });
   const origin = request.headers.get("origin");
   if (!origin || origin !== new URL(request.url).origin) return Response.json({ error: "Invalid request origin." }, { status: 403 });
+  const failure = authFailure(await requestAuth(request));
+  if (failure) return failure;
   const contentType = request.headers.get("content-type") || "";
   if (!contentType.toLowerCase().startsWith("application/json")) return Response.json({ error: "Invalid request type." }, { status: 415 });
   if (Number(request.headers.get("content-length") || 0) > 35000) return Response.json({ error: "Source is too long." }, { status: 413 });
