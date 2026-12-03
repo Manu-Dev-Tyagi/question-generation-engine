@@ -21,4 +21,10 @@ Model adapters send source content to third-party APIs and may incur charges, de
 
 ## Current boundaries
 
-No PDF ingestion, Supabase persistence, durable audit history or production authentication is included. The teacher portal and locally generated textbook outputs are not in this initial PR. Use only authorized source material and do not include student data in POC inputs. A real pilot needs subject-expert evaluation, data access controls and whole-paper approval.
+No PDF ingestion, application integration with Supabase, durable audit history or production authentication is included. The teacher portal and locally generated textbook outputs are not in this initial PR. Use only authorized source material and do not include student data in POC inputs. A real pilot needs subject-expert evaluation, data access controls and whole-paper approval.
+
+## Supabase sources and embeddings
+
+The POC database schema is recorded in `database/source_chunks_and_embeddings.sql`. It was applied to the POC project as migration `20261203092022`. It provides owner-scoped source documents, passages, 384-dimensional pgvector embeddings and an authenticated, RLS-protected cosine search function. It uses exact search and does not yet implement upload, chunking, or application integration.
+
+`qge.embeddings.embed_texts` can encode passages and queries locally using `sentence-transformers/all-MiniLM-L6-v2`. The optional sentence-transformers dependency and model weights must be installed and cached separately; the function sets `local_files_only=True` and does not download them. Always use the same model version for indexing and querying. No real embeddings have been generated or uploaded yet. The test suite uses a fake local model and needs no extra dependency.
