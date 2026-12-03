@@ -58,6 +58,36 @@ class GenerationTests(unittest.TestCase):
         self.assertEqual(result.status, "code_checked")
         self.assertEqual(plan, PLAN)
 
+    def test_repair_receives_latest_failed_draft_without_approval(self):
+        requests = []
+        def generator(request):
+            requests.append(request)
+            item = copy.deepcopy(ITEMS["s1"])
+            if len(requests) == 1:
+                item["quote"] = "fabricated"
+                item["teacher_approved"] = True
+            return item
+        result = generate_slot(PLAN, "s1", generator)
+        self.assertEqual(result.status, "code_checked")
+        self.assertEqual(requests[1].previous_item["quote"], "fabricated")
+        self.assertNotIn("teacher_approved", requests[1].previous_item)
+        self.assertIsNone(requests[0].previous_item)
+
+    def test_repair_receives_new_defect_on_subsequent_attempt(self):
+        requests = []
+        def generator(request):
+            requests.append(request)
+            item = copy.deepcopy(ITEMS["s1"])
+            if len(requests) == 1:
+                item["quote"] = "wrong quote"
+            elif len(requests) == 2:
+                item["answer"] = "missing answer"
+            return item
+        result = generate_slot(PLAN, "s1", generator, max_repairs=2)
+        self.assertEqual(result.status, "code_checked")
+        self.assertEqual(requests[2].previous_item["answer"], "missing answer")
+        self.assertIn("MCQ answer must match an option", requests[2].feedback)
+
     def test_exhausted_repair_and_provider_failure_are_unverified(self):
         bad = lambda request: {"question": "incomplete"}
         result = generate_slot(PLAN, "s1", bad, max_repairs=1)
