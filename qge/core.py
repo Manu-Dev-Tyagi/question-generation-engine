@@ -7,6 +7,7 @@ not claim that an answer is correct or that a quotation supports a question.
 from collections import Counter
 from decimal import Decimal, InvalidOperation, ROUND_FLOOR
 import unicodedata
+import re
 
 BLOOM_LEVELS = ("remember", "understand", "apply", "analyze", "evaluate")
 QUESTION_TYPES = ("mcq", "short_answer")
@@ -119,8 +120,14 @@ def check_item(slot, source, item):
             errors.append("MCQ requires four non-empty options")
         elif len({option.strip().casefold() for option in options}) != 4:
             errors.append("MCQ options must be distinct")
-        elif item.get("answer") not in options:
-            errors.append("MCQ answer must match an option")
+        else:
+            if item.get("answer") not in options:
+                errors.append("MCQ answer must match an option")
+            for option in options:
+                normalized = re.sub(r"[^a-z0-9\s]", "", unicodedata.normalize("NFKC", option).casefold())
+                if " ".join(normalized.split()) in ("all of the above", "all of above", "none of the above", "none of above"):
+                    errors.append("MCQ options must not use all or none of the above")
+                    break
     return errors
 
 
