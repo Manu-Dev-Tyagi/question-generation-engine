@@ -21,10 +21,27 @@ Model adapters send source content to third-party APIs and may incur charges, de
 
 ## Current boundaries
 
-No PDF ingestion, application integration with Supabase, durable audit history or production authentication is included. The teacher portal and locally generated textbook outputs are not in this initial PR. Use only authorized source material and do not include student data in POC inputs. A real pilot needs subject-expert evaluation, data access controls and whole-paper approval.
+No PDF ingestion, portal integration with Supabase, durable audit history or production authentication is included. The teacher portal and locally generated textbook outputs are not in this initial PR. Use only authorized source material and do not include student data in POC inputs. A real pilot needs subject-expert evaluation, data access controls and whole-paper approval.
 
 ## Supabase sources and embeddings
 
-The POC database schema is recorded in `database/source_chunks_and_embeddings.sql`. It was applied to the POC project as migration `20261203092022`. It provides owner-scoped source documents, passages, 384-dimensional pgvector embeddings and an authenticated, RLS-protected cosine search function. It uses exact search and does not yet implement upload, chunking, or application integration.
+The POC database schema is recorded in `database/source_chunks_and_embeddings.sql`. It was applied to the POC project as migration `20261203092022`. It provides owner-scoped source documents, passages, 384-dimensional pgvector embeddings and an authenticated, RLS-protected cosine search function. It uses exact search. The Python source store accepts manually prepared passages, embeds them locally, and invokes atomic ingestion and authenticated search; automatic PDF parsing and portal integration remain outstanding.
 
 `qge.embeddings.embed_texts` can encode passages and queries locally using `sentence-transformers/all-MiniLM-L6-v2`. The optional sentence-transformers dependency and model weights must be installed and cached separately; the function sets `local_files_only=True` and does not download them. Always use the same model version for indexing and querying. No real embeddings have been generated or uploaded yet. The test suite uses a fake local model and needs no extra dependency.
+
+### Ingest and search from Python
+
+`SourceStore` requires your Supabase project URL, a publishable key, and a signed-in user's access token. Keep credentials outside the repository; never use a service-role key or put a user token in source files. The caller is responsible for obtaining and refreshing the user session.
+
+```python
+import os
+from qge.source_store import SourceStore
+
+store = SourceStore(os.environ["SUPABASE_URL"], os.environ["SUPABASE_PUBLISHABLE_KEY"], os.environ["SUPABASE_USER_ACCESS_TOKEN"])
+source_id = store.ingest(title="Example", parser_version="manual-v1", chunks=[
+    {"content": "An authorized, checked passage.", "pdf_page": 1, "printed_page": "1"}
+])
+matches = store.search("What does the passage discuss?")
+```
+
+Each source is saved as a single atomic operation with at most 50 pre-checked passages. A source with the same owner, content/page hash and parser version cannot be inserted twice. The embedding model is local-only and must already be cached. The model identifier is stored, but model revision pinning and re-embedding on version changes are future work. Do not assume model names alone guarantee identical embeddings. Source text is transmitted to your Supabase project; only ingest material you are authorized to store.
