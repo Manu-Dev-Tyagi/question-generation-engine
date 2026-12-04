@@ -41,7 +41,6 @@ export function parsePortalDraft(text: string): PortalDraft {
   if (!root || !plan || !rawItems || !Array.isArray(plan.sources) || plan.sources.length < 1 || plan.sources.length > 10 || !Array.isArray(plan.slots) || !plan.slots.length || plan.slots.length > MAX_SLOTS) return fail("This file is not a supported Question Studio draft.");
   const source = object(plan.sources[0]);
   if (!source || source.id !== "source-1" || typeof source.text !== "string" || !source.text.trim() || source.text.length > 20000) return fail("The draft needs one valid source.");
-  const sourceText = source.text;
   const sourceIds = new Set<string>();
   const sources: SourceDocument[] = plan.sources.map(raw => {
     const entry = object(raw);
@@ -71,9 +70,11 @@ export function parsePortalDraft(text: string): PortalDraft {
     const assigned = slot.source_ids;
     if (assigned !== undefined && (!Array.isArray(assigned) || !assigned.length || assigned.length > 10 || !assigned.includes("source-1") || assigned.some(id=>typeof id !== "string" || !sourceIds.has(id)) || new Set(assigned).size !== assigned.length)) return fail("A question has invalid assigned sources.");
     const sourceQuote = typeof slot.source_quote === "string" ? slot.source_quote : "";
-    if (sourceQuote && (sourceQuote.length > 1500 || !sourceText.includes(sourceQuote))) return fail("A source excerpt does not match the source text.");
+    const sourceQuoteId=slot.source_quote_id ?? "source-1";
+    if (typeof sourceQuoteId!=="string" || (Array.isArray(assigned) && !assigned.includes(sourceQuoteId)) || !sources.some(entry=>entry.id===sourceQuoteId)) return fail("A source excerpt has an invalid source.");
+    if (sourceQuote && (sourceQuote.length > 1500 || !sources.some(entry=>entry.id===sourceQuoteId && entry.text.includes(sourceQuote)))) return fail("A source excerpt does not match the source text.");
     ids.add(slot.id);
-    return {id:slot.id, type:slot.type as Slot["type"], format:format as Slot["format"],skill:skill as Slot["skill"],style:style as Slot["style"], marks, bloom:slot.bloom as Slot["bloom"], difficulty:difficulty as Slot["difficulty"], topics:topics as string[], source_quote:sourceQuote,...(Array.isArray(assigned) ? {source_ids:assigned as string[]} : {})};
+    return {id:slot.id, type:slot.type as Slot["type"], format:format as Slot["format"],skill:skill as Slot["skill"],style:style as Slot["style"], marks, bloom:slot.bloom as Slot["bloom"], difficulty:difficulty as Slot["difficulty"], topics:topics as string[], source_quote:sourceQuote,source_quote_id:sourceQuoteId,...(Array.isArray(assigned) ? {source_ids:assigned as string[]} : {})};
   });
   if (!weightsMatchSlots(plan.bloom_weights,slots)) return fail("Bloom weights do not match the question plan.");
   if (slots.reduce((sum, slot) => sum + slot.marks,0) !== targetMarks) return fail("The question marks do not match the paper total.");
@@ -103,7 +104,7 @@ export function parsePortalDraft(text: string): PortalDraft {
     }
     if (item.teacher_approved === true) {
       const assignedSources = slot.source_ids ? sources.filter(entry=>slot.source_ids!.includes(entry.id)) : sources;
-      if (item.approved_version !== item.version || typeof item.reviewer !== "string" || !item.reviewer.trim() || !item.question.trim() || !matchesFormat(slot.format ?? slot.type,item.question) || !item.answer.trim() || !item.quote.trim() || !(clean.evidence ? assignedSources.some(entry=>entry.text.includes(item.quote as string)) : sourceText.includes(item.quote)) || !validEvidenceAndMarks(clean,slot,assignedSources.length === 1 ? assignedSources[0].text : assignedSources) || (slot.type === "mcq" && (!clean.options!.every(o=>o.trim() && !forbiddenMcqOption(o)) || new Set(clean.options!.map(o=>o.trim().toLocaleLowerCase())).size !== 4 || !clean.options!.includes(item.answer)))) return fail(`Question ${id} has an invalid recorded review.`);
+      if (item.approved_version !== item.version || typeof item.reviewer !== "string" || !item.reviewer.trim() || !item.question.trim() || !matchesFormat(slot.format ?? slot.type,item.question) || !item.answer.trim() || !item.quote.trim() || !assignedSources.some(entry=>entry.text.includes(item.quote as string)) || !validEvidenceAndMarks(clean,slot,assignedSources.length === 1 ? assignedSources[0].text : assignedSources) || (slot.type === "mcq" && (!clean.options!.every(o=>o.trim() && !forbiddenMcqOption(o)) || new Set(clean.options!.map(o=>o.trim().toLocaleLowerCase())).size !== 4 || !clean.options!.includes(item.answer)))) return fail(`Question ${id} has an invalid recorded review.`);
       clean.teacher_approved = true; clean.approved_version = clean.version; clean.reviewer = item.reviewer;
     } else if (item.teacher_approved !== undefined && item.teacher_approved !== false) return fail(`Question ${id} has an invalid review status.`);
     items[id] = clean;

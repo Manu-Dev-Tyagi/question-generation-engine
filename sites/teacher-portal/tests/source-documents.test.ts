@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseSourceDocuments, rankSourceDocuments, selectSourceDocuments } from "../lib/source-documents";
+import { parseSourceDocuments, rankSourceDocuments, selectSourceDocuments, suggestionSource } from "../lib/source-documents";
 import { validateEvidenceAndMarks } from "../lib/item-evidence";
 
 const sources = [{id:"human",title:"Circulation",text:"Arteries carry blood."},
@@ -9,6 +9,13 @@ const item = {quote:"Arteries carry blood.",evidence:[
   {source_id:"human",topic:"circulation",quote:"Arteries carry blood."},
   {source_id:"plant",topic:"transport",quote:"Xylem carries water."}
 ],marking_points:[{criterion:"Human",marks:1},{criterion:"Plant",marks:1}]};
+
+test("suggestion evidence must match its named assigned source",()=>{
+  assert.equal(suggestionSource(sources,"plant","Xylem carries water."),"plant");
+  assert.equal(suggestionSource(sources,"human","Xylem carries water."),null);
+  assert.equal(suggestionSource([sources[0]],undefined,"Arteries carry blood."),"human");
+  assert.equal(suggestionSource(sources,undefined,"Arteries carry blood."),null);
+});
 
 test("checks quotations against their own assigned document",()=>{
   assert.deepEqual(validateEvidenceAndMarks(item,sources,["circulation","transport"],2),[]);

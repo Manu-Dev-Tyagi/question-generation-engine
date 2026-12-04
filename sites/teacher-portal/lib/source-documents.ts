@@ -29,6 +29,13 @@ export function selectSourceDocuments(docs:SourceDocument[], primary:unknown, se
   return selected.map(id=>docs.find(doc=>doc.id===id)!);
 }
 
+/** Match an excerpt only against its explicitly assigned document. */
+export function suggestionSource(docs:SourceDocument[], sourceId:unknown, quote:unknown): string | null {
+  const id = sourceId === undefined && docs.length===1 ? docs[0].id : sourceId;
+  if (typeof id!=="string" || typeof quote!=="string" || !quote.trim() || quote.length>1500) return null;
+  return docs.some(doc=>doc.id===id && doc.text.includes(quote)) ? id : null;
+}
+
 /** Advisory lexical hints only; all selected documents remain in the request. */
 export function rankSourceDocuments(docs:SourceDocument[], topics:string[]): {source_id:string;matched_terms:number}[] {
   const words = (text:string) => new Set(text.normalize("NFKC").toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || []);

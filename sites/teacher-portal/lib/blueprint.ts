@@ -7,7 +7,7 @@ export type BloomLevel = "remember" | "understand" | "apply" | "analyze" | "eval
 export type Difficulty = "easy" | "medium" | "hard";
 export const FORMAT_LABELS: Record<QuestionFormat,string> = {mcq:"Multiple choice",short_answer:"Short answer",long_answer:"Long answer",very_short_answer:"Very short answer",assertion_reason:"Assertion–reason",case_based:"Case-based",numerical:"Numerical",matching:"Matching",fill_blank:"Fill in the blank"};
 export const formatType = (format: QuestionFormat): QuestionType => format === "mcq" || format === "assertion_reason" ? "mcq" : "short_answer";
-export type Slot = { id: string; type: QuestionType; marks: number; bloom: BloomLevel; topics: string[]; difficulty: Difficulty; source_quote: string; source_ids?:string[]; format?:QuestionFormat; skill?:Skill; style?:QuestionStyle; reason?: string; suggested_marks?: string };
+export type Slot = { id: string; type: QuestionType; marks: number; bloom: BloomLevel; topics: string[]; difficulty: Difficulty; source_quote: string; source_quote_id?:string; source_ids?:string[]; format?:QuestionFormat; skill?:Skill; style?:QuestionStyle; reason?: string; suggested_marks?: string };
 export const BLOOM_LEVELS: BloomLevel[] = ["remember", "understand", "apply", "analyze", "evaluate"];
 export const MAX_SLOTS = 20;
 
@@ -30,7 +30,7 @@ export function bloomWeights(slots: Slot[]): Record<BloomLevel, string> {
   return Object.fromEntries(BLOOM_LEVELS.map((level,index) => [level,(units[index] / 1_000_000).toFixed(6)])) as Record<BloomLevel,string>;
 }
 
-export function validateBlueprint(source: string, slots: Slot[], targetMarks: number): string[] {
+export function validateBlueprint(source: string, slots: Slot[], targetMarks: number, documents: {id:string;text:string}[] = [{id:"source-1",text:source}]): string[] {
   const errors: string[] = [];
   if (!source.trim()) errors.push("Add source text.");
   if (!slots.length || slots.length > MAX_SLOTS) errors.push("Choose between 1 and 20 questions.");
@@ -38,7 +38,7 @@ export function validateBlueprint(source: string, slots: Slot[], targetMarks: nu
   if (slots.some(slot => !Number.isSafeInteger(slot.marks) || slot.marks < 1 || slot.marks > 10)) errors.push("Each question needs 1 to 10 whole marks.");
   if (slots.some(slot => (slot.format && (!FORMATS.includes(slot.format) || formatType(slot.format) !== slot.type)) || (slot.skill && !SKILLS.includes(slot.skill)) || (slot.style && !STYLES.includes(slot.style)))) errors.push("Check each question's format, skill and style.");
   if (slots.some(slot => !slot.topics.length || slot.topics.length > 5 || slot.topics.some(topic => !topic.trim() || topic.length > 200) || new Set(slot.topics.map(topic => topic.normalize("NFKC").trim().toLocaleLowerCase())).size !== slot.topics.length)) errors.push("Give every question one or more distinct topics.");
-  if (slots.some(slot => !slot.source_quote.trim() || slot.source_quote.length > 1500 || !source.includes(slot.source_quote))) errors.push("Give each question an exact source excerpt as evidence.");
+  if (slots.some(slot => { const id=slot.source_quote_id ?? "source-1"; return !slot.source_quote.trim() || slot.source_quote.length > 1500 || (!!slot.source_ids && !slot.source_ids.includes(id)) || !documents.some(doc=>doc.id===id && doc.text.includes(slot.source_quote)); })) errors.push("Give each question an exact excerpt from an assigned source.");
   if (slots.reduce((sum, slot) => sum + slot.marks, 0) !== targetMarks) errors.push("Question marks do not match the paper target.");
   return errors;
 }

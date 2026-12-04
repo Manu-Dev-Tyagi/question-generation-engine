@@ -34,3 +34,12 @@ test('one long paragraph yields a bounded exact excerpt for every slot', () => {
   assert.deepEqual(validateBlueprint(source, slots, 4), []);
   assert.ok(slots.every(slot => slot.source_quote.length <= 200 && source.includes(slot.source_quote)));
 });
+
+test('accepts a planning excerpt from an assigned secondary document',()=>{
+  const primary='Light helps plants.', secondary='Water supports plants.';
+  const slot={id:'q1',type:'short_answer',marks:2,bloom:'understand',difficulty:'medium',topics:['water'],source_quote:secondary,source_quote_id:'source-2',source_ids:['source-1','source-2']};
+  const docs=[{id:'source-1',text:primary},{id:'source-2',text:secondary}];
+  assert.deepEqual(validateBlueprint(primary,[slot],2,docs),[]);
+  assert.ok(validateBlueprint(primary,[{...slot,source_quote_id:'source-1'}],2,docs).length);
+  assert.ok(validateBlueprint(primary,[{...slot,source_ids:['source-1']}],2,docs).length);
+});

@@ -15,6 +15,16 @@ test('imports separate source citations and preserves selected documents', () =>
   assert.throws(()=>parsePortalDraft(JSON.stringify(draft)));
 });
 
+test('restores a planning excerpt from the named secondary source',()=>{
+  const draft=sample();
+  draft.plan.sources.push({id:'source-2',title:'Chapter 2',text:'Water supports plants.'});
+  Object.assign(draft.plan.slots[0],{source_ids:['source-1','source-2'],source_quote_id:'source-2',source_quote:'Water supports plants.'});
+  const restored=parsePortalDraft(JSON.stringify(draft));
+  assert.equal(restored.slots[0].source_quote_id,'source-2');
+  draft.plan.slots[0].source_quote_id='source-1';
+  assert.throws(()=>parsePortalDraft(JSON.stringify(draft)));
+});
+
 test('rejects unassigned and duplicated document references', () => {
   const draft=sample(); draft.plan.sources.push({id:'source-2',text:'Water supports plants.'});
   draft.plan.slots[0].source_ids=['source-1','source-2','source-2'];
