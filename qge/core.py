@@ -101,6 +101,12 @@ def validate_plan(plan):
         validate_question_design(slot, sid)
         if not isinstance(slot.get("source_id"), str) or slot["source_id"] not in source_map:
             raise ValidationError(f"{sid}: unknown source")
+        if "source_ids" in slot:
+            selected = slot["source_ids"]
+            if (not isinstance(selected, list) or not 1 <= len(selected) <= 10
+                    or any(not isinstance(source_id, str) or source_id not in source_map for source_id in selected)
+                    or len(set(selected)) != len(selected) or slot["source_id"] not in selected):
+                raise ValidationError(f"{sid}: source_ids must contain unique known sources including the primary source")
         if "concept" in slot:
             concept = slot["concept"]
             if not isinstance(concept, str) or not concept.strip():
@@ -145,12 +151,20 @@ def check_item(slot, source, item):
     for field in ("question", "answer", "quote"):
         if not isinstance(item.get(field), str) or not item[field].strip():
             errors.append(f"{field} is required")
+    # A dict keeps the old single-source interface; lists preserve document identity.
+    sources = source if isinstance(source, list) else [source]
+    primary_id = slot.get("source_id")
+    selected = slot.get("source_ids", [primary_id])
+    source_map = {(entry.get("id") if entry.get("id") is not None else primary_id): entry
+                  for entry in sources
+                  if (entry.get("id") if entry.get("id") is not None else primary_id) in selected}
+    multi_source = len(selected) > 1
     quote = item.get("quote")
-    if isinstance(quote, str) and quote.strip() and quote not in source["text"]:
+    if isinstance(quote, str) and quote.strip() and not any(quote in entry["text"] for entry in source_map.values()):
         errors.append("quote does not occur in assigned source")
     required = slot.get("require_evidence_and_marking") is True
     evidence = item.get("evidence")
-    if required or evidence is not None:
+    if required or evidence is not None or multi_source:
         if not isinstance(evidence, list) or not 1 <= len(evidence) <= 20:
             errors.append("evidence must contain between 1 and 20 source passages")
         else:
@@ -162,15 +176,20 @@ def check_item(slot, source, item):
                     errors.append("each evidence passage requires a topic and quote")
                     continue
                 topic, text = normalize(span["topic"]), span["quote"]
+                source_id = span.get("source_id", primary_id if not multi_source else None)
+                if not isinstance(source_id, str) and primary_id is not None:
+                    errors.append("each evidence passage needs an assigned source_id")
+                elif source_id not in source_map:
+                    errors.append("evidence source_id must be an assigned source")
                 if len(span["topic"]) > 200 or len(text) > 1500 or (topics and topic not in topics):
                     errors.append("evidence topic must match an assigned topic")
                 elif topics:
                     covered.add(topic)
-                if text not in source["text"]:
+                if source_id in source_map and text not in source_map[source_id]["text"]:
                     errors.append("evidence quote does not occur in assigned source")
-                if (topic, text) in seen_evidence:
+                if (topic, source_id, text) in seen_evidence:
                     errors.append("duplicate evidence passage")
-                seen_evidence.add((topic, text))
+                seen_evidence.add((topic, source_id, text))
             if topics - covered:
                 errors.append("evidence must cover every assigned topic")
             if not isinstance(evidence[0], dict) or evidence[0].get("quote") != quote:
@@ -248,7 +267,8 @@ def review_paper(plan, items):
                 for source_id in sources}
     for slot in plan["slots"]:
         item = items.get(slot["id"])
-        errors = check_item(slot, sources[slot["source_id"]], item)
+        assigned = [sources[source_id] for source_id in slot.get("source_ids", [slot["source_id"]])]
+        errors = check_item(slot, assigned, item)
         approved = bool(isinstance(item, dict) and item.get("teacher_approved") is True
                         and isinstance(item.get("reviewer"), str) and item["reviewer"].strip()
                         and isinstance(item.get("version"), int) and not isinstance(item.get("version"), bool)
@@ -256,10 +276,11 @@ def review_paper(plan, items):
                         and item["approved_version"] == item["version"])
         results.append({"slot_id": slot["id"], "errors": errors,
                         "status": "teacher_approved" if approved and not errors else "needs_review"})
-        entry = coverage[slot["source_id"]]
-        entry["planned_slots"] += 1
-        entry["structurally_valid_items"] += int(not errors)
-        entry["approved_items"] += int(approved and not errors)
+        for source in assigned:
+            entry = coverage[source["id"]]
+            entry["planned_slots"] += 1
+            entry["structurally_valid_items"] += int(not errors)
+            entry["approved_items"] += int(approved and not errors)
         question = item.get("question") if isinstance(item, dict) else None
         if isinstance(question, str) and question.strip():
             normalized = " ".join(unicodedata.normalize("NFKC", question).casefold().split())

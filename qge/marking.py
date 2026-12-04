@@ -43,13 +43,19 @@ def content_fingerprint(slot, source, item):
                                      separators=(",", ":")).encode("utf-8")).hexdigest()
 
 
+def _assigned_sources(slot, source_map):
+    """Preserve legacy fingerprints while binding multi-document schemes to every source."""
+    selected = [source_map[source_id] for source_id in slot.get("source_ids", [slot["source_id"]])]
+    return selected[0] if len(selected) == 1 else selected
+
+
 def marking_is_current(plan, items, slot_id, scheme):
     """Check whether a scheme is still bound to this exact slot, source and item."""
     content = marking_input(plan, items)
     slot = next((slot for slot in plan["slots"] if slot["id"] == slot_id), None)
     if slot is None or not isinstance(scheme, dict):
         return False
-    source = next(source for source in plan["sources"] if source["id"] == slot["source_id"])
+    source = _assigned_sources(slot, {entry["id"]: entry for entry in plan["sources"]})
     return (scheme.get("item_version") == content["items"][slot_id]["version"] and
             scheme.get("content_sha256") == content_fingerprint(slot, source, content["items"][slot_id]))
 
@@ -90,7 +96,7 @@ def draft_marking_schemes(plan, items, generator):
             clean_points.append({"criterion": criterion.strip(), "marks": str(amount)})
         if total != as_decimal(slots[sid]["marks"], "slot marks"):
             raise ValueError("marking points do not sum to assigned marks")
-        fingerprint = content_fingerprint(slots[sid], sources[slots[sid]["source_id"]], content["items"][sid])
+        fingerprint = content_fingerprint(slots[sid], _assigned_sources(slots[sid], sources), content["items"][sid])
         schemes[sid] = {"item_version": content["items"][sid]["version"], "content_sha256": fingerprint,
                         "points": clean_points, "total_marks": str(total)}
     if set(schemes) != set(slots):

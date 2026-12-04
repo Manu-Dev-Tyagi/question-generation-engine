@@ -19,6 +19,7 @@ class GenerationRequest:
     source_text: str
     feedback: tuple
     previous_item: Optional[dict] = None
+    source_documents: tuple = ()
 
 
 @dataclass(frozen=True)
@@ -72,13 +73,19 @@ def generate_slot(plan: dict, slot_id: str, generator: Generator, max_repairs: i
     slot = next((entry for entry in plan["slots"] if entry["id"] == slot_id), None)
     if slot is None:
         raise ValidationError(f"unknown slot id: {slot_id}")
-    source = next(entry for entry in plan["sources"] if entry["id"] == slot["source_id"])
+    source_map = {entry["id"]: entry for entry in plan["sources"]}
+    source = source_map[slot["source_id"]]
+    assigned_sources = [source_map[source_id] for source_id in slot.get("source_ids", [slot["source_id"]])]
     if not isinstance(initial_feedback, (tuple, list)) or any(not isinstance(x, str) or not x.strip() for x in initial_feedback):
         raise ValidationError("initial feedback must be a list of non-empty strings")
     errors = list(initial_feedback)
     item = None
     for attempt in range(1, max_repairs + 2):
-        request = GenerationRequest(deepcopy(slot), source["text"], tuple(errors), deepcopy(previous_item))
+        source_documents = tuple({key: deepcopy(entry[key]) for key in
+                                  ("id", "text", "title", "pdf_page", "printed_page") if key in entry}
+                                 for entry in assigned_sources)
+        request = GenerationRequest(deepcopy(slot), source["text"], tuple(errors), deepcopy(previous_item),
+                                    source_documents if len(assigned_sources) > 1 else ())
         try:
             response = generator(request)
         except Exception:
@@ -89,7 +96,7 @@ def generate_slot(plan: dict, slot_id: str, generator: Generator, max_repairs: i
             return GenerationResult(None, ["source may not support the requested question; review or add material"],
                                     attempt, "insufficient_source")
         item = deepcopy(response) if isinstance(response, dict) else None
-        errors = check_item(slot, source, item)
+        errors = check_item(slot, assigned_sources, item)
         if errors and item is not None:
             # Send the failed draft back with the findings, never model-supplied approvals.
             previous_item = {key: deepcopy(value) for key, value in item.items()

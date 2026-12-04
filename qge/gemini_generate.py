@@ -42,7 +42,7 @@ def gemini_generator(request, *, api_key, model, transport=urlopen):
     """Submit one slot and untrusted source text, returning a draft object."""
     instructions = (
         "Create one source-backed assessment question matching the supplied slot. "
-        "Cover every assigned topic, including mixed-topic requests, using only the source. "
+        "Cover every assigned topic, including mixed-topic requests, using only the assigned source documents. "
         "Aim for the requested difficulty; it is a target that requires teacher review. "
         "Honor the slot's format, skill and style as independent requirements, "
         "and match question substance and expected answer to the assigned marks. "
@@ -61,12 +61,18 @@ def gemini_generator(request, *, api_key, model, transport=urlopen):
         "with a separate exact source passage for each assigned topic, and marking_points "
         'as [{"criterion":"distinct answer point","marks":"1"}] with positive allocations '
         "totaling the assigned marks. The quote must equal the first evidence quote; "
-        "every evidence quote must be a contiguous exact substring of the source. "
+        "every evidence quote must be a contiguous exact substring of its cited source. "
         "For an mcq include "
         "options as an array of four distinct strings and make answer exactly one option. "
         "Do not include review or approval fields."
     )
+    if request.source_documents:
+        instructions += (' Multiple source documents are supplied. Each evidence entry MUST have all three '
+                         'fields: {"source_id":"assigned source ID","topic":"assigned topic","quote":"exact passage"}. '
+                         "Include at least one entry for every assigned topic; use only the assigned sources. "
+                         "The top-level quote must equal the first evidence quote.")
     return gemini_json(instructions, {"slot": request.slot, "source": request.source_text,
+                                      **({"sources": request.source_documents} if request.source_documents else {}),
                                       "feedback": request.feedback, "previous_item": request.previous_item},
                        api_key=api_key, model=model, transport=transport)
 

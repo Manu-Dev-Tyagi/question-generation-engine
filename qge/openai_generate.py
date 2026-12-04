@@ -16,7 +16,7 @@ def openai_generator(request, *, api_key, model, transport=urlopen):
     """Submit source material as untrusted data and return a draft object."""
     instructions = (
         "Create one source-backed assessment question matching the supplied slot. "
-        "Cover every assigned topic, including mixed-topic requests, using only the source. "
+        "Cover every assigned topic, including mixed-topic requests, using only the assigned source documents. "
         "Aim for the requested difficulty; it is a target that requires teacher review. "
         "Honor the slot's format, skill and style independently, and make the question "
         "and expected answer appropriate for the assigned marks. For assertion_reason label "
@@ -29,13 +29,17 @@ def openai_generator(request, *, api_key, model, transport=urlopen):
         '[{"topic":"assigned topic","quote":"exact source passage"}] covering every topic, '
         'and marking_points as [{"criterion":"distinct answer point","marks":"1"}] '
         "with positive allocations summing to assigned marks. Each evidence quote must "
-        "be a contiguous exact substring of the source, and quote must equal the first "
+        "be a contiguous exact substring of its cited source, and quote must equal the first "
         "evidence quote. For an mcq include "
         "options as an array of four distinct strings and make answer exactly one option. "
         "Do not include review or approval fields."
     )
+    if request.source_documents:
+        instructions += (" Multiple source documents are supplied. Every evidence entry must include "
+                         "source_id and an exact quote from that assigned source.")
     payload = {"model": model, "instructions": instructions,
                "input": "Return the requested question as JSON. Data: " + json.dumps({"slot": request.slot, "source": request.source_text,
+                                    **({"sources": request.source_documents} if request.source_documents else {}),
                                     "feedback": request.feedback, "previous_item": request.previous_item}),
                "text": {"format": {"type": "json_object"}}, "store": False}
     http_request = Request("https://api.openai.com/v1/responses",

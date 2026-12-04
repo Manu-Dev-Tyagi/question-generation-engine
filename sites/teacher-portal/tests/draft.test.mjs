@@ -2,6 +2,27 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parsePortalDraft, validEvidenceAndMarks, questionOverlapHints } from '../lib/draft.ts';
 
+test('imports separate source citations and preserves selected documents', () => {
+  const draft = sample();
+  draft.plan.sources.push({id:'source-2',title:'Chapter 2',text:'Water supports plants.',pdf_page:4});
+  draft.plan.slots[0].source_ids=['source-1','source-2'];
+  Object.assign(draft.items.q1,{quote:'Water supports plants.',evidence:[{topic:'Concept 1',source_id:'source-2',quote:'Water supports plants.'}],marking_points:[{criterion:'Correct answer',marks:1}]});
+  const restored=parsePortalDraft(JSON.stringify(draft));
+  assert.equal(restored.sources[1].title,'Chapter 2');
+  assert.deepEqual(restored.slots[0].source_ids,['source-1','source-2']);
+  assert.equal(restored.items.q1.evidence[0].source_id,'source-2');
+  draft.items.q1.evidence[0].source_id='source-1';
+  assert.throws(()=>parsePortalDraft(JSON.stringify(draft)));
+});
+
+test('rejects unassigned and duplicated document references', () => {
+  const draft=sample(); draft.plan.sources.push({id:'source-2',text:'Water supports plants.'});
+  draft.plan.slots[0].source_ids=['source-1','source-2','source-2'];
+  assert.throws(()=>parsePortalDraft(JSON.stringify(draft)));
+  draft.plan.slots[0].source_ids=['source-1','missing'];
+  assert.throws(()=>parsePortalDraft(JSON.stringify(draft)));
+});
+
 function sample() {
   return {plan:{total_marks:'6',bloom_weights:{remember:'0.5',understand:'0.5',apply:'0',analyze:'0',evaluate:'0'},
     sources:[{id:'source-1',text:'Light helps plants.'}], slots:[0,1,2,3].map(i=>({id:`q${i+1}`,type:i<2?'mcq':'short_answer',bloom:i<2?'remember':'understand',marks:i<2?'1':'2',concept:`Concept ${i+1}`,source_id:'source-1'}))},

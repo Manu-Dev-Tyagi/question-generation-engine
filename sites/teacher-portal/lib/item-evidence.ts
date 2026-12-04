@@ -1,5 +1,6 @@
 /** Structural checks only; exact quotation does not establish semantic support. */
-export type Evidence = {topic:string;quote:string};
+import type { SourceDocument } from "./source-documents";
+export type Evidence = {topic:string;quote:string;source_id?:string};
 export type MarkingPoint = {criterion:string;marks:number|string};
 const normalize = (value:string) => value.normalize("NFKC").toLowerCase().trim().replace(/\s+/gu," ");
 
@@ -13,8 +14,9 @@ function units(value:unknown): number | null {
   return result > 0 ? result : null;
 }
 
-export function validateEvidenceAndMarks(item:Record<string,unknown>, source:string, topics:string[], total:number): string[] {
+export function validateEvidenceAndMarks(item:Record<string,unknown>, source:string | SourceDocument[], topics:string[], total:number): string[] {
   const errors:string[] = [];
+  const sources = typeof source === "string" ? [{id:"source-1",text:source}] : source;
   const evidence = item.evidence;
   const points = item.marking_points;
   const validTopics = new Set(topics.map(normalize));
@@ -24,9 +26,10 @@ export function validateEvidenceAndMarks(item:Record<string,unknown>, source:str
   else {
     for (const entry of evidence) {
       if (!entry || typeof entry !== "object" || Array.isArray(entry)) {errors.push("Invalid evidence passage."); continue;}
-      const {topic,quote} = entry as Record<string,unknown>;
-      if (typeof topic !== "string" || !validTopics.has(normalize(topic)) || typeof quote !== "string" || !quote.trim() || quote.length > 1500 || !source.includes(quote)) {errors.push("Each evidence passage must name an assigned topic and quote the source exactly."); continue;}
-      const key = normalize(topic) + "\u0000" + quote;
+      const {topic,quote,source_id} = entry as Record<string,unknown>;
+      const doc = source_id === undefined && sources.length === 1 ? sources[0] : sources.find(s=>s.id===source_id);
+      if (typeof topic !== "string" || !validTopics.has(normalize(topic)) || typeof quote !== "string" || !quote.trim() || quote.length > 1500 || !doc || !doc.text.includes(quote)) {errors.push("Each evidence passage must name an assigned topic and quote its assigned source exactly."); continue;}
+      const key = normalize(topic) + "\u0000" + doc.id + "\u0000" + quote;
       if (seen.has(key)) errors.push("Duplicate evidence passage.");
       seen.add(key); foundTopics.add(normalize(topic));
     }

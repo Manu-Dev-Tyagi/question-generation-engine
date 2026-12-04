@@ -1,15 +1,16 @@
 import { BLOOM_LEVELS, FORMATS, SKILLS, STYLES, MAX_SLOTS, formatType, matchesFormat, forbiddenMcqOption, weightsMatchSlots, type Slot } from "./blueprint";
 import { validateEvidenceAndMarks } from "./item-evidence";
 export type { Slot } from "./blueprint";
-export type Evidence = { topic: string; quote: string };
+export type SourceDocument = { id: string; text: string; title?: string; pdf_page?: number | null; printed_page?: string | null };
+export type Evidence = { topic: string; quote: string; source_id?: string };
 export type MarkingPoint = { criterion: string; marks: number | string };
 export type Item = { question: string; answer: string; quote: string; evidence?: Evidence[]; marking_points?: MarkingPoint[]; options?: string[]; version: number; teacher_approved?: boolean; approved_version?: number; reviewer?: string };
-export type PortalDraft = { source: string; topic: string; subject:string; grade:string; board:string; slots: Slot[]; items: Record<string, Item>; targetMarks: number; sourcePage: {pdfPage:number|null; printedPage:string|null}|null };
+export type PortalDraft = { source: string; sources: SourceDocument[]; topic: string; subject:string; grade:string; board:string; slots: Slot[]; items: Record<string, Item>; targetMarks: number; sourcePage: {pdfPage:number|null; printedPage:string|null}|null };
 const object = (value: unknown): Record<string, unknown> | null => value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
 const fail = (message: string): never => { throw new Error(message); };
 
 /** Structure/provenance checks only. An exact quote does not establish semantic support. */
-export function validEvidenceAndMarks(item: Item, slot: Slot, source: string): boolean {
+export function validEvidenceAndMarks(item: Item, slot: Slot, source: string | SourceDocument[]): boolean {
   if (item.evidence === undefined && item.marking_points === undefined) return true;
   return validateEvidenceAndMarks(item as unknown as Record<string,unknown>,source,slot.topics,slot.marks).length === 0;
 }
@@ -37,10 +38,22 @@ export function parsePortalDraft(text: string): PortalDraft {
   let root: Record<string, unknown> | null;
   try { root = object(JSON.parse(text)); } catch { return fail("This is not valid JSON."); }
   const plan = object(root?.plan), rawItems = object(root?.items);
-  if (!root || !plan || !rawItems || !Array.isArray(plan.sources) || plan.sources.length !== 1 || !Array.isArray(plan.slots) || !plan.slots.length || plan.slots.length > MAX_SLOTS) return fail("This file is not a supported Question Studio draft.");
+  if (!root || !plan || !rawItems || !Array.isArray(plan.sources) || plan.sources.length < 1 || plan.sources.length > 10 || !Array.isArray(plan.slots) || !plan.slots.length || plan.slots.length > MAX_SLOTS) return fail("This file is not a supported Question Studio draft.");
   const source = object(plan.sources[0]);
   if (!source || source.id !== "source-1" || typeof source.text !== "string" || !source.text.trim() || source.text.length > 20000) return fail("The draft needs one valid source.");
   const sourceText = source.text;
+  const sourceIds = new Set<string>();
+  const sources: SourceDocument[] = plan.sources.map(raw => {
+    const entry = object(raw);
+    if (!entry || typeof entry.id !== "string" || !/^[A-Za-z0-9_-]{1,50}$/.test(entry.id) || sourceIds.has(entry.id) ||
+      typeof entry.text !== "string" || !entry.text.trim() || entry.text.length > 20000 ||
+      (entry.title !== undefined && (typeof entry.title !== "string" || entry.title.length > 200)) ||
+      (entry.pdf_page != null && (!Number.isSafeInteger(entry.pdf_page) || (entry.pdf_page as number) < 1)) ||
+      (entry.printed_page != null && (typeof entry.printed_page !== "string" || entry.printed_page.length > 100))) return fail("The draft has an invalid source document.");
+    sourceIds.add(entry.id);
+    return {id:entry.id,text:entry.text,...(typeof entry.title === "string" ? {title:entry.title} : {}),...(entry.pdf_page != null ? {pdf_page:entry.pdf_page as number} : {}),...(typeof entry.printed_page === "string" ? {printed_page:entry.printed_page} : {})};
+  });
+  if (sources.reduce((sum,entry)=>sum+entry.text.length,0) > 20000) return fail("The combined source documents are too long.");
   const targetMarks = typeof plan.total_marks === "boolean" || plan.total_marks === "" ? NaN : Number(plan.total_marks);
   if (!Number.isSafeInteger(targetMarks) || targetMarks < 1) return fail("The paper marks are invalid.");
   const ids = new Set<string>();
@@ -55,10 +68,12 @@ export function parsePortalDraft(text: string): PortalDraft {
     if (!["easy","medium","hard"].includes(String(difficulty))) return fail("A question has invalid difficulty.");
     const format = slot.format ?? slot.type, skill = slot.skill ?? (slot.type === "mcq" ? "recall" : "explain"), style = slot.style ?? "direct";
     if (!FORMATS.includes(format as Slot["format"] & string) || formatType(format as NonNullable<Slot["format"]>) !== slot.type || !SKILLS.includes(skill as NonNullable<Slot["skill"]>) || !STYLES.includes(style as NonNullable<Slot["style"]>)) return fail("A question has an invalid format, skill or style.");
+    const assigned = slot.source_ids;
+    if (assigned !== undefined && (!Array.isArray(assigned) || !assigned.length || assigned.length > 10 || !assigned.includes("source-1") || assigned.some(id=>typeof id !== "string" || !sourceIds.has(id)) || new Set(assigned).size !== assigned.length)) return fail("A question has invalid assigned sources.");
     const sourceQuote = typeof slot.source_quote === "string" ? slot.source_quote : "";
     if (sourceQuote && (sourceQuote.length > 1500 || !sourceText.includes(sourceQuote))) return fail("A source excerpt does not match the source text.");
     ids.add(slot.id);
-    return {id:slot.id, type:slot.type as Slot["type"], format:format as Slot["format"],skill:skill as Slot["skill"],style:style as Slot["style"], marks, bloom:slot.bloom as Slot["bloom"], difficulty:difficulty as Slot["difficulty"], topics:topics as string[], source_quote:sourceQuote};
+    return {id:slot.id, type:slot.type as Slot["type"], format:format as Slot["format"],skill:skill as Slot["skill"],style:style as Slot["style"], marks, bloom:slot.bloom as Slot["bloom"], difficulty:difficulty as Slot["difficulty"], topics:topics as string[], source_quote:sourceQuote,...(Array.isArray(assigned) ? {source_ids:assigned as string[]} : {})};
   });
   if (!weightsMatchSlots(plan.bloom_weights,slots)) return fail("Bloom weights do not match the question plan.");
   if (slots.reduce((sum, slot) => sum + slot.marks,0) !== targetMarks) return fail("The question marks do not match the paper total.");
@@ -74,7 +89,7 @@ export function parsePortalDraft(text: string): PortalDraft {
     if (item.evidence !== undefined) {
       if (!Array.isArray(item.evidence) || item.evidence.length > 20 || item.evidence.some(entry => {
         const value = object(entry);
-        return !value || typeof value.topic !== "string" || value.topic.length > 200 || typeof value.quote !== "string" || value.quote.length > 1500;
+      return !value || typeof value.topic !== "string" || value.topic.length > 200 || typeof value.quote !== "string" || value.quote.length > 1500 || (value.source_id !== undefined && (typeof value.source_id !== "string" || !sourceIds.has(value.source_id)));
       })) return fail(`Question ${id} has invalid evidence.`);
       clean.evidence = item.evidence as Evidence[];
     }
@@ -87,7 +102,8 @@ export function parsePortalDraft(text: string): PortalDraft {
       clean.marking_points = item.marking_points as MarkingPoint[];
     }
     if (item.teacher_approved === true) {
-      if (item.approved_version !== item.version || typeof item.reviewer !== "string" || !item.reviewer.trim() || !item.question.trim() || !matchesFormat(slot.format ?? slot.type,item.question) || !item.answer.trim() || !item.quote.trim() || !sourceText.includes(item.quote) || !validEvidenceAndMarks(clean,slot,sourceText) || (slot.type === "mcq" && (!clean.options!.every(o=>o.trim() && !forbiddenMcqOption(o)) || new Set(clean.options!.map(o=>o.trim().toLocaleLowerCase())).size !== 4 || !clean.options!.includes(item.answer)))) return fail(`Question ${id} has an invalid recorded review.`);
+      const assignedSources = slot.source_ids ? sources.filter(entry=>slot.source_ids!.includes(entry.id)) : sources;
+      if (item.approved_version !== item.version || typeof item.reviewer !== "string" || !item.reviewer.trim() || !item.question.trim() || !matchesFormat(slot.format ?? slot.type,item.question) || !item.answer.trim() || !item.quote.trim() || !(clean.evidence ? assignedSources.some(entry=>entry.text.includes(item.quote as string)) : sourceText.includes(item.quote)) || !validEvidenceAndMarks(clean,slot,assignedSources.length === 1 ? assignedSources[0].text : assignedSources) || (slot.type === "mcq" && (!clean.options!.every(o=>o.trim() && !forbiddenMcqOption(o)) || new Set(clean.options!.map(o=>o.trim().toLocaleLowerCase())).size !== 4 || !clean.options!.includes(item.answer)))) return fail(`Question ${id} has an invalid recorded review.`);
       clean.teacher_approved = true; clean.approved_version = clean.version; clean.reviewer = item.reviewer;
     } else if (item.teacher_approved !== undefined && item.teacher_approved !== false) return fail(`Question ${id} has an invalid review status.`);
     items[id] = clean;
@@ -98,5 +114,5 @@ export function parsePortalDraft(text: string): PortalDraft {
   const sourcePage = pdfPage != null || printedPage != null ? {pdfPage:(pdfPage as number | null) ?? null, printedPage:(printedPage as string | null) ?? null} : null;
   const metadata = object(root.metadata);
   const context = (key:string) => typeof metadata?.[key] === "string" && (metadata[key] as string).length <= 100 ? metadata[key] as string : "";
-  return {source:source.text,sourcePage,topic:typeof metadata?.topic === "string" && metadata.topic.length <= 200 ? metadata.topic : "Untitled topic",subject:context("subject"),grade:context("grade"),board:context("board"),slots,items,targetMarks};
+  return {source:source.text,sources,sourcePage,topic:typeof metadata?.topic === "string" && metadata.topic.length <= 200 ? metadata.topic : "Untitled topic",subject:context("subject"),grade:context("grade"),board:context("board"),slots,items,targetMarks};
 }

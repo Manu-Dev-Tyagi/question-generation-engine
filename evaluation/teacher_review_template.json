@@ -1,0 +1,41 @@
+{
+  "description": "Review template for the nine synthetic smoke cases. These are not teacher-reviewed labels. See smoke_results_2026-12-04.json for generated drafts.",
+  "cases": [
+    {
+      "id": "math_numerical",
+      "review": null
+    },
+    {
+      "id": "math_blank",
+      "review": null
+    },
+    {
+      "id": "civics_assertion",
+      "review": null
+    },
+    {
+      "id": "civics_case",
+      "review": null
+    },
+    {
+      "id": "civics_matching",
+      "review": null
+    },
+    {
+      "id": "science_mcq",
+      "review": null
+    },
+    {
+      "id": "science_very_short",
+      "review": null
+    },
+    {
+      "id": "science_short",
+      "review": null
+    },
+    {
+      "id": "science_long",
+      "review": null
+    }
+  ]
+}

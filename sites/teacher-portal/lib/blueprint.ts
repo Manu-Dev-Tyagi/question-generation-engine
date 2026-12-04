@@ -7,7 +7,7 @@ export type BloomLevel = "remember" | "understand" | "apply" | "analyze" | "eval
 export type Difficulty = "easy" | "medium" | "hard";
 export const FORMAT_LABELS: Record<QuestionFormat,string> = {mcq:"Multiple choice",short_answer:"Short answer",long_answer:"Long answer",very_short_answer:"Very short answer",assertion_reason:"Assertion–reason",case_based:"Case-based",numerical:"Numerical",matching:"Matching",fill_blank:"Fill in the blank"};
 export const formatType = (format: QuestionFormat): QuestionType => format === "mcq" || format === "assertion_reason" ? "mcq" : "short_answer";
-export type Slot = { id: string; type: QuestionType; marks: number; bloom: BloomLevel; topics: string[]; difficulty: Difficulty; source_quote: string; format?:QuestionFormat; skill?:Skill; style?:QuestionStyle; reason?: string; suggested_marks?: string };
+export type Slot = { id: string; type: QuestionType; marks: number; bloom: BloomLevel; topics: string[]; difficulty: Difficulty; source_quote: string; source_ids?:string[]; format?:QuestionFormat; skill?:Skill; style?:QuestionStyle; reason?: string; suggested_marks?: string };
 export const BLOOM_LEVELS: BloomLevel[] = ["remember", "understand", "apply", "analyze", "evaluate"];
 export const MAX_SLOTS = 20;
 
