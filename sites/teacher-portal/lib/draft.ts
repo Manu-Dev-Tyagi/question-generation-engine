@@ -1,9 +1,36 @@
 import { BLOOM_LEVELS, FORMATS, SKILLS, STYLES, MAX_SLOTS, formatType, matchesFormat, forbiddenMcqOption, weightsMatchSlots, type Slot } from "./blueprint";
+import { validateEvidenceAndMarks } from "./item-evidence";
 export type { Slot } from "./blueprint";
-export type Item = { question: string; answer: string; quote: string; options?: string[]; version: number; teacher_approved?: boolean; approved_version?: number; reviewer?: string };
+export type Evidence = { topic: string; quote: string };
+export type MarkingPoint = { criterion: string; marks: number | string };
+export type Item = { question: string; answer: string; quote: string; evidence?: Evidence[]; marking_points?: MarkingPoint[]; options?: string[]; version: number; teacher_approved?: boolean; approved_version?: number; reviewer?: string };
 export type PortalDraft = { source: string; topic: string; subject:string; grade:string; board:string; slots: Slot[]; items: Record<string, Item>; targetMarks: number; sourcePage: {pdfPage:number|null; printedPage:string|null}|null };
 const object = (value: unknown): Record<string, unknown> | null => value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
 const fail = (message: string): never => { throw new Error(message); };
+
+/** Structure/provenance checks only. An exact quote does not establish semantic support. */
+export function validEvidenceAndMarks(item: Item, slot: Slot, source: string): boolean {
+  if (item.evidence === undefined && item.marking_points === undefined) return true;
+  return validateEvidenceAndMarks(item as unknown as Record<string,unknown>,source,slot.topics,slot.marks).length === 0;
+}
+
+/** Advisory similarities only: teachers decide whether questions actually overlap. */
+export function questionOverlapHints(slots: Slot[], items: Record<string, Item>, selectedId: string): string[] {
+  const current = items[selectedId], slot = slots.find(entry => entry.id === selectedId);
+  if (!current?.question.trim() || !slot) return [];
+  const words = (text: string) => new Set((text.normalize("NFKC").toLocaleLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter(word => word.length > 3));
+  const ownWords = words(current.question), ownTopics = new Set(slot.topics.map(topic => topic.trim().toLocaleLowerCase()).filter(Boolean));
+  return slots.flatMap((other, index) => {
+    const candidate = items[other.id];
+    if (other.id === selectedId || !candidate?.question.trim()) return [];
+    const otherWords = words(candidate.question), common = [...ownWords].filter(word => otherWords.has(word)).length;
+    const union = new Set([...ownWords, ...otherWords]).size;
+    const sharedTopics = other.topics.map(topic => topic.trim()).filter(topic => ownTopics.has(topic.toLocaleLowerCase()));
+    if (union && common / union >= 0.6) return [`Question ${index + 1} has similar wording; compare the two drafts.`];
+    if (sharedTopics.length && slot.skill === other.skill) return [`Question ${index + 1} shares topic and skill (${sharedTopics.join(", ")}); check for repetition.`];
+    return [];
+  });
+}
 
 /** Import editable partial drafts; never trust a stale or malformed approval. */
 export function parsePortalDraft(text: string): PortalDraft {
@@ -44,8 +71,23 @@ export function parsePortalDraft(text: string): PortalDraft {
     if (slot.type === "short_answer" && item.options !== undefined) return fail(`Question ${id} has unexpected options.`);
     const clean: Item = {question:item.question,answer:item.answer,quote:item.quote,version:item.version as number};
     if (slot.type === "mcq") clean.options = item.options as string[];
+    if (item.evidence !== undefined) {
+      if (!Array.isArray(item.evidence) || item.evidence.length > 20 || item.evidence.some(entry => {
+        const value = object(entry);
+        return !value || typeof value.topic !== "string" || value.topic.length > 200 || typeof value.quote !== "string" || value.quote.length > 1500;
+      })) return fail(`Question ${id} has invalid evidence.`);
+      clean.evidence = item.evidence as Evidence[];
+    }
+    if (item.marking_points !== undefined) {
+      if (!Array.isArray(item.marking_points) || item.marking_points.length > 50 || item.marking_points.some(entry => {
+        const value = object(entry);
+        return !value || typeof value.criterion !== "string" || value.criterion.length > 1000 ||
+          !["number","string"].includes(typeof value.marks) || String(value.marks).length > 30;
+      })) return fail(`Question ${id} has invalid marking points.`);
+      clean.marking_points = item.marking_points as MarkingPoint[];
+    }
     if (item.teacher_approved === true) {
-      if (item.approved_version !== item.version || typeof item.reviewer !== "string" || !item.reviewer.trim() || !item.question.trim() || !matchesFormat(slot.format ?? slot.type,item.question) || !item.answer.trim() || !item.quote.trim() || !sourceText.includes(item.quote) || (slot.type === "mcq" && (!clean.options!.every(o=>o.trim() && !forbiddenMcqOption(o)) || new Set(clean.options!.map(o=>o.trim().toLocaleLowerCase())).size !== 4 || !clean.options!.includes(item.answer)))) return fail(`Question ${id} has an invalid recorded review.`);
+      if (item.approved_version !== item.version || typeof item.reviewer !== "string" || !item.reviewer.trim() || !item.question.trim() || !matchesFormat(slot.format ?? slot.type,item.question) || !item.answer.trim() || !item.quote.trim() || !sourceText.includes(item.quote) || !validEvidenceAndMarks(clean,slot,sourceText) || (slot.type === "mcq" && (!clean.options!.every(o=>o.trim() && !forbiddenMcqOption(o)) || new Set(clean.options!.map(o=>o.trim().toLocaleLowerCase())).size !== 4 || !clean.options!.includes(item.answer)))) return fail(`Question ${id} has an invalid recorded review.`);
       clean.teacher_approved = true; clean.approved_version = clean.version; clean.reviewer = item.reviewer;
     } else if (item.teacher_approved !== undefined && item.teacher_approved !== false) return fail(`Question ${id} has an invalid review status.`);
     items[id] = clean;

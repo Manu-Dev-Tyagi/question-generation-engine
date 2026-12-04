@@ -84,6 +84,10 @@ def generate_slot(plan: dict, slot_id: str, generator: Generator, max_repairs: i
         except Exception:
             # Avoid returning provider exception text, which can contain secrets or source data.
             return GenerationResult(None, ["generation failed; inspect provider logs"], attempt, "unverified")
+        if isinstance(response, dict) and response.get("status") == "insufficient_source":
+            # Treat provider output as advisory, never surface untrusted model text.
+            return GenerationResult(None, ["source may not support the requested question; review or add material"],
+                                    attempt, "insufficient_source")
         item = deepcopy(response) if isinstance(response, dict) else None
         errors = check_item(slot, source, item)
         if errors and item is not None:

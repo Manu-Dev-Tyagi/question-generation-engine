@@ -33,7 +33,7 @@ def marking_input(plan, items):
         version = item.get("version")
         if type(version) is not int or version < 1:
             raise ValidationError(f"{sid}: item needs a positive integer version")
-        clean[sid] = {k: item[k] for k in ("question", "answer", "quote", "options", "version") if k in item}
+        clean[sid] = {k: item[k] for k in ("question", "answer", "quote", "evidence", "marking_points", "options", "version") if k in item}
     return {"sources": plan["sources"], "slots": plan["slots"], "items": clean}
 
 
@@ -125,3 +125,4 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+

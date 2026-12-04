@@ -121,6 +121,8 @@ def validate_plan(plan):
                 raise ValidationError(f"{sid}: duplicate topic within slot")
         if "difficulty" in slot and slot["difficulty"] not in ("easy", "medium", "hard"):
             raise ValidationError(f"{sid}: unsupported difficulty")
+        if "require_evidence_and_marking" in slot and not isinstance(slot["require_evidence_and_marking"], bool):
+            raise ValidationError(f"{sid}: require_evidence_and_marking must be boolean")
         marks = as_decimal(slot.get("marks"), f"{sid} marks")
         if marks <= 0:
             raise ValidationError(f"{sid}: marks must be positive")
@@ -146,6 +148,63 @@ def check_item(slot, source, item):
     quote = item.get("quote")
     if isinstance(quote, str) and quote.strip() and quote not in source["text"]:
         errors.append("quote does not occur in assigned source")
+    required = slot.get("require_evidence_and_marking") is True
+    evidence = item.get("evidence")
+    if required or evidence is not None:
+        if not isinstance(evidence, list) or not 1 <= len(evidence) <= 20:
+            errors.append("evidence must contain between 1 and 20 source passages")
+        else:
+            normalize = lambda value: " ".join(unicodedata.normalize("NFKC", value).casefold().split())
+            topics = {normalize(topic) for topic in slot.get("topics", [])}
+            covered, seen_evidence = set(), set()
+            for span in evidence:
+                if not isinstance(span, dict) or not isinstance(span.get("topic"), str) or not span["topic"].strip() or not isinstance(span.get("quote"), str) or not span["quote"].strip():
+                    errors.append("each evidence passage requires a topic and quote")
+                    continue
+                topic, text = normalize(span["topic"]), span["quote"]
+                if len(span["topic"]) > 200 or len(text) > 1500 or (topics and topic not in topics):
+                    errors.append("evidence topic must match an assigned topic")
+                elif topics:
+                    covered.add(topic)
+                if text not in source["text"]:
+                    errors.append("evidence quote does not occur in assigned source")
+                if (topic, text) in seen_evidence:
+                    errors.append("duplicate evidence passage")
+                seen_evidence.add((topic, text))
+            if topics - covered:
+                errors.append("evidence must cover every assigned topic")
+            if not isinstance(evidence[0], dict) or evidence[0].get("quote") != quote:
+                errors.append("quote must match the first evidence passage")
+    points = item.get("marking_points")
+    if required or points is not None:
+        if not isinstance(points, list) or not 1 <= len(points) <= 50:
+            errors.append("marking_points must contain between 1 and 50 marking criteria")
+        else:
+            total = Decimal("0")
+            seen_criteria = set()
+            for point in points:
+                if not isinstance(point, dict) or not isinstance(point.get("criterion"), str) or not point["criterion"].strip() or len(point["criterion"]) > 1000:
+                    errors.append("each marking point needs a criterion")
+                    continue
+                criterion = " ".join(unicodedata.normalize("NFKC", point["criterion"]).casefold().split())
+                if criterion in seen_criteria:
+                    errors.append("duplicate marking criterion")
+                seen_criteria.add(criterion)
+                try:
+                    raw_marks = point.get("marks")
+                    if not isinstance(raw_marks, (str, int, float, Decimal)) or len(str(raw_marks)) > 32:
+                        raise ValidationError("invalid marking point marks")
+                    marks = as_decimal(raw_marks, "marking point marks")
+                    if marks <= 0 or marks.normalize().as_tuple().exponent < -6:
+                        raise ValidationError("marking point marks must be positive")
+                    total += marks
+                except ValidationError:
+                    errors.append("marking point marks must be positive finite numbers")
+            try:
+                if total != as_decimal(slot.get("marks"), "slot marks"):
+                    errors.append("marking point marks must sum to assigned marks")
+            except ValidationError:
+                errors.append("slot marks are invalid")
     question = item.get("question")
     if isinstance(question, str):
         question_format = slot.get("format", slot.get("type"))
