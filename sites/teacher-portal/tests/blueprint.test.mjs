@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { reconcileSlots, reconcileFormats, matchesFormat, sourceSuggestions, validateBlueprint } from '../lib/blueprint.ts';
+import { reconcileSlots, reconcileFormats, matchesFormat, sourceSelectionPatch, sourceSuggestions, validateBlueprint } from '../lib/blueprint.ts';
 
 test('short source can seed more questions than its number of sentences', () => {
   const source = 'The legislature makes laws. The judiciary interprets them.';
@@ -42,4 +42,11 @@ test('accepts a planning excerpt from an assigned secondary document',()=>{
   assert.deepEqual(validateBlueprint(primary,[slot],2,docs),[]);
   assert.ok(validateBlueprint(primary,[{...slot,source_quote_id:'source-1'}],2,docs).length);
   assert.ok(validateBlueprint(primary,[{...slot,source_ids:['source-1']}],2,docs).length);
+});
+
+test('clears a planning excerpt if its secondary source is deselected',()=>{
+  const slot={source_quote_id:'source-2',source_quote:'Water supports plants.'};
+  assert.deepEqual(sourceSelectionPatch(slot,['source-1']),{source_ids:['source-1'],source_quote_id:'source-1',source_quote:''});
+  assert.deepEqual(sourceSelectionPatch(slot,['source-1','source-2']),{source_ids:['source-1','source-2']});
+  assert.throws(()=>sourceSelectionPatch(slot,['source-2']));
 });

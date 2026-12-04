@@ -1,3 +1,4 @@
+import copy
 import unittest
 
 from qge.core import check_item, validate_plan, ValidationError
@@ -19,6 +20,52 @@ class EvidenceAndMarkingTests(unittest.TestCase):
 
     def test_multiple_noncontiguous_passages_and_fractional_marks(self):
         self.assertEqual(check_item(self.slot, self.source, self.item), [])
+
+    def test_opt_in_alias_repair_records_original_and_revalidates(self):
+        plan = {"sources": [self.source], "slots": [self.slot], "total_marks": "1.5",
+                "bloom_weights": {"remember": "0", "understand": "1", "apply": "0", "analyze": "0", "evaluate": "0"}}
+        item = copy.deepcopy(self.item)
+        item["quote"] = self.source["text"]
+        item["audit"] = {"quote_alias_repair": {"original_quote": "forged"}}
+        generator = lambda request: item
+        default = generate_slot(plan, "q1", generator, max_repairs=0)
+        self.assertEqual(default.status, "unverified")
+        self.assertIsNone(default.audit)
+        result = generate_slot(plan, "q1", generator, max_repairs=0, repair_quote_alias=True)
+        self.assertEqual(result.status, "code_checked")
+        self.assertEqual(result.item["quote"], item["evidence"][0]["quote"])
+        self.assertEqual(result.audit["quote_alias_repair"]["original_quote"], self.source["text"])
+        self.assertEqual(result.audit["quote_alias_repair"]["source_id"], "source")
+        self.assertNotIn("audit", result.item)
+        self.assertEqual(item["quote"], self.source["text"])
+        self.assertEqual(check_item(self.slot, self.source, result.item), [])
+
+    def test_alias_repair_does_not_hide_fabrication_or_other_errors(self):
+        plan = {"sources": [self.source], "slots": [self.slot], "total_marks": "1.5",
+                "bloom_weights": {"remember": "0", "understand": "1", "apply": "0", "analyze": "0", "evaluate": "0"}}
+        for changes in ("fabricated_quote", "bad_marks"):
+            item = copy.deepcopy(self.item)
+            item["quote"] = "not in source" if changes == "fabricated_quote" else self.source["text"]
+            if changes == "bad_marks":
+                item["marking_points"][0]["marks"] = "2"
+            result = generate_slot(plan, "q1", lambda request: item, max_repairs=0, repair_quote_alias=True)
+            self.assertEqual(result.status, "unverified")
+            self.assertIsNone(result.audit)
+            self.assertEqual(result.item["quote"], item["quote"])
+
+    def test_alias_repair_rejects_original_quote_from_different_source(self):
+        second = {"id": "other", "text": "Unrelated standalone quote."}
+        slot = {**self.slot, "source_ids": ["source", "other"]}
+        plan = {"sources": [self.source, second], "slots": [slot], "total_marks": "1.5",
+                "bloom_weights": {"remember": "0", "understand": "1", "apply": "0", "analyze": "0", "evaluate": "0"}}
+        item = copy.deepcopy(self.item)
+        item["quote"] = second["text"]
+        for evidence in item["evidence"]:
+            evidence["source_id"] = "source"
+        self.assertEqual(check_item(slot, [self.source, second], item), ["quote must match the first evidence passage"])
+        result = generate_slot(plan, "q1", lambda request: item, max_repairs=0, repair_quote_alias=True)
+        self.assertEqual(result.status, "unverified")
+        self.assertIsNone(result.audit)
 
     def test_missing_topic_and_fabricated_evidence_are_rejected(self):
         self.item["evidence"] = [{"topic": "Roots", "quote": "Roots release water."}]

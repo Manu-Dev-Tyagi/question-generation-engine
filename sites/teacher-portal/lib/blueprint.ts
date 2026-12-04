@@ -11,6 +11,15 @@ export type Slot = { id: string; type: QuestionType; marks: number; bloom: Bloom
 export const BLOOM_LEVELS: BloomLevel[] = ["remember", "understand", "apply", "analyze", "evaluate"];
 export const MAX_SLOTS = 20;
 
+/** Do not retain a planning excerpt after its source has been deselected. */
+export function sourceSelectionPatch(slot:Slot, sourceIds:string[]):Partial<Slot> {
+  const selected = Array.from(new Set(sourceIds));
+  if (!selected.includes("source-1")) throw new Error("The primary source must remain selected.");
+  const excerptId = slot.source_quote_id ?? "source-1";
+  return selected.includes(excerptId) ? {source_ids:selected} :
+    {source_ids:selected,source_quote_id:"source-1",source_quote:""};
+}
+
 export function createSlots(mcqCount: number, shortCount: number): Slot[] {
   if (![mcqCount, shortCount].every(n => Number.isSafeInteger(n) && n >= 0) || mcqCount + shortCount < 1 || mcqCount + shortCount > MAX_SLOTS) throw new Error("Choose between 1 and 20 questions in total.");
   return Array.from({length: mcqCount + shortCount}, (_, index) => {

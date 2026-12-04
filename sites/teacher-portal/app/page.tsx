@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { BookOpen, Check, Download, GraduationCap, LoaderCircle, Plus, Sparkles, Upload } from "lucide-react";
-import { bloomWeights, forbiddenMcqOption, reconcileFormats, sourceSuggestions, validateBlueprint, matchesFormat, FORMATS, FORMAT_LABELS, SKILLS, STYLES, formatType, type QuestionFormat, type Slot } from "../lib/blueprint";
-import { parsePortalDraft, validEvidenceAndMarks, questionOverlapHints, type Item, type SourceDocument } from "../lib/draft";
+import { bloomWeights, forbiddenMcqOption, reconcileFormats, sourceSelectionPatch, sourceSuggestions, validateBlueprint, matchesFormat, FORMATS, FORMAT_LABELS, SKILLS, STYLES, formatType, type QuestionFormat, type Slot } from "../lib/blueprint";
+import { parsePortalDraft, parseRepairMetadata, validEvidenceAndMarks, questionOverlapHints, type Item, type SourceDocument } from "../lib/draft";
 import { parseSourceChoices, type SourceChoice } from "../lib/source-import";
 import { SourceLibrary } from "./components/SourceLibrary";
 import { QuestionEvidenceEditor } from "./components/QuestionEvidenceEditor";
@@ -14,17 +14,18 @@ import { useAuth } from "./components/AuthProvider";
 
 const initialSource = "Green plants make carbohydrates from carbon dioxide and water through photosynthesis, using sunlight and chlorophyll. Chlorophyll absorbs light energy. Carbon dioxide enters leaves through pores called stomata. Stomata can close to reduce water loss. Roots take up water from the soil.";
 const slotSchema = z.object({id:z.string().min(1).max(50),type:z.enum(["mcq","short_answer"]),marks:z.number().finite(),bloom:z.enum(["remember","understand","apply","analyze","evaluate"]),difficulty:z.enum(["easy","medium","hard"]),format:z.enum(FORMATS).optional(),skill:z.enum(SKILLS).optional(),style:z.enum(STYLES).optional(),topics:z.array(z.string().max(200)).max(5),source_quote:z.string().max(1500),source_quote_id:z.string().max(50).optional(),source_ids:z.array(z.string().max(50)).min(1).max(10).optional(),reason:z.string().max(500).optional(),suggested_marks:z.string().max(20).optional()});
-const itemSchema = z.object({question:z.string().max(20000),answer:z.string().max(20000),quote:z.string().max(20000),evidence:z.array(z.object({topic:z.string().max(200),quote:z.string().max(1500),source_id:z.string().max(80).optional()})).max(20).optional(),marking_points:z.array(z.object({criterion:z.string().max(1000),marks:z.union([z.string().max(30),z.number().finite()])})).max(50).optional(),options:z.array(z.string().max(20000)).max(4).optional(),version:z.number().int().positive(),teacher_approved:z.boolean().optional(),approved_version:z.number().int().positive().optional(),reviewer:z.string().max(200).optional()});
+const itemSchema = z.object({question:z.string().max(20000),answer:z.string().max(20000),quote:z.string().max(20000),evidence:z.array(z.object({topic:z.string().max(200),quote:z.string().max(1500),source_id:z.string().max(80).optional()})).max(20).optional(),marking_points:z.array(z.object({criterion:z.string().max(1000),marks:z.union([z.string().max(30),z.number().finite()])})).max(50).optional(),repair_metadata:z.object({kind:z.literal("quote_alias"),original_quote:z.string().min(1).max(1500)}).optional(),options:z.array(z.string().max(20000)).max(4).optional(),version:z.number().int().positive(),teacher_approved:z.boolean().optional(),approved_version:z.number().int().positive().optional(),reviewer:z.string().max(200).optional()});
 const extraSourceSchema = z.object({id:z.string().regex(/^[A-Za-z0-9_-]{1,50}$/),text:z.string().max(20000),title:z.string().max(200).optional(),pdf_page:z.number().int().positive().nullable().optional(),printed_page:z.string().max(100).nullable().optional()});
 const savedSchema = z.object({source:z.string().max(20000),extraSources:z.array(extraSourceSchema).max(9).optional(),topic:z.string().max(200),subject:z.string().max(100).optional(),grade:z.string().max(100).optional(),board:z.string().max(100).optional(),mcqCount:z.number().finite(),shortCount:z.number().finite(),formatCounts:z.record(z.number().int().min(0).max(20)).optional(),targetMarks:z.number().finite(),slots:z.array(slotSchema).max(20),items:z.record(itemSchema),phase:z.enum(["setup","plan","draft"]),active:z.string().max(50),reviewer:z.string().max(200),sourcePage:z.object({pdfPage:z.number().int().positive().nullable(),printedPage:z.string().max(200).nullable()}).nullable()});
-const withoutApproval = (item: Item): Item => {
-  const { teacher_approved, approved_version, reviewer, ...rest } = item;
+const withoutApproval = (item: Item, clearRepair = false): Item => {
+  const { teacher_approved, approved_version, reviewer, repair_metadata, ...rest } = item;
   void teacher_approved; void approved_version; void reviewer;
-  return rest;
+  return {...rest,...(!clearRepair && repair_metadata ? {repair_metadata} : {})};
 };
 function valid(item: Item | undefined, source: string, slot: Slot, extraSources: SourceDocument[] = []) {
   const documents = [{id:"source-1",text:source},...extraSources].filter(doc=>!slot.source_ids || slot.source_ids.includes(doc.id));
   if (!item || !item.question.trim() || !item.answer.trim() || !item.quote.trim() || !(item.evidence ? documents.some(doc=>doc.text.includes(item.quote)) : source.includes(item.quote)) || !validEvidenceAndMarks(item,slot,documents.length === 1 ? documents[0].text : documents) || !matchesFormat(slot.format ?? slot.type,item.question)) return false;
+  if (item.repair_metadata) {try {parseRepairMetadata(item.repair_metadata,documents,item.evidence);} catch {return false;}}
   return slot.type !== "mcq" || (!!item.options && item.options.length === 4 && item.options.every(x=>x.trim() && !forbiddenMcqOption(x)) && new Set(item.options.map(x=>x.trim().toLocaleLowerCase())).size === 4 && item.options.includes(item.answer));
 }
 
@@ -34,10 +35,11 @@ function cleanGeneratedItem(value: unknown, source: string, slot: Slot, version:
   if (typeof raw.question !== "string" || typeof raw.answer !== "string" || typeof raw.quote !== "string") throw new Error("AI returned an invalid draft.");
   const item: Item = {question:raw.question,answer:raw.answer,quote:raw.quote,version};
   if (!Array.isArray(raw.evidence) || !Array.isArray(raw.marking_points)) throw new Error("AI did not return topic evidence and a marking scheme.");
-  const parsed = itemSchema.safeParse({...item,evidence:raw.evidence,marking_points:raw.marking_points});
+  const parsed = itemSchema.safeParse({...item,evidence:raw.evidence,marking_points:raw.marking_points,...(raw.repair_metadata !== undefined ? {repair_metadata:raw.repair_metadata} : {})});
   if (!parsed.success) throw new Error("AI returned invalid evidence or marking points.");
   item.evidence = parsed.data.evidence;
   item.marking_points = parsed.data.marking_points;
+  if (parsed.data.repair_metadata) item.repair_metadata = parseRepairMetadata(parsed.data.repair_metadata,[{id:"source-1",text:source},...extraSources].filter(doc=>!slot.source_ids || slot.source_ids.includes(doc.id)),item.evidence);
   if (slot.type === "mcq") {
     if (!Array.isArray(raw.options) || raw.options.some(option=>typeof option!=="string")) throw new Error("AI returned invalid options.");
     item.options = raw.options as string[];
@@ -86,10 +88,15 @@ export default function Home() {
 
   useEffect(()=>{
     if (authLoading) return;
+    const clearWorkspace = () => {
+      setSource(initialSource);setExtraSources([]);setTopic("Photosynthesis");setSubject("");setGrade("");setBoard("");setMcqCount(2);setShortCount(2);setExtraCounts({});setTargetMarks(6);
+      setSlots([]);setItems({});setPhase("setup");setActive("");setReviewer("");setSourcePage(null);
+      setFeedback("");setSourceChoices([]);setGenerationProgress("");
+    };
     // Restore browser storage when the authenticated account changes.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setStorageReady(false);
-    setAdvisory([]);setAdvisoryId("");
+    setAdvisory([]);setAdvisoryId("");setSourceChoices([]);setFeedback("");setAppendSource(false);setNotice("");
     try {
       const raw = localStorage.getItem(autosaveKey);
       if (raw) {
@@ -98,6 +105,7 @@ export default function Home() {
         if (ids.size !== data.slots.length || Object.keys(data.items).some(id=>!ids.has(id))) throw new Error("Invalid saved draft");
         const restored = Object.fromEntries(Object.entries(data.items).map(([id,value])=>{
           const slot = data.slots.find(entry=>entry.id===id)!;
+          if (value.repair_metadata) parseRepairMetadata(value.repair_metadata,[{id:"source-1",text:data.source},...(data.extraSources ?? [])].filter(doc=>!slot.source_ids || slot.source_ids.includes(doc.id)),value.evidence);
           const reviewed = value.teacher_approved && value.approved_version===value.version && value.reviewer?.trim() && valid(value,data.source,slot,data.extraSources ?? []);
           return [id,reviewed ? value : withoutApproval(value)];
         }));
@@ -105,10 +113,15 @@ export default function Home() {
         setSlots(data.slots);setItems(restored);setPhase(data.phase);setActive(data.active);setReviewer(data.reviewer);setSourcePage(data.sourcePage);
         setNotice("Restored your last saved work from this browser.");
       } else {
-        setSource(initialSource);setExtraSources([]);setTopic("Photosynthesis");setSubject("");setGrade("");setBoard("");setMcqCount(2);setShortCount(2);setExtraCounts({});setTargetMarks(6);
-        setSlots([]);setItems({});setPhase("setup");setActive("");setReviewer("");setSourcePage(null);
+        clearWorkspace();
       }
-    } catch { setStorageFailed(true); }
+      setStorageFailed(false);
+    } catch {
+      // Never show another account's draft or overwrite a malformed stored draft.
+      clearWorkspace();setStorageFailed(true);setStorageOwner(autosaveKey);
+      setNotice("Saved work could not be restored; autosave is paused to preserve it.");
+      return;
+    }
     setStorageOwner(autosaveKey);setStorageReady(true);
   },[authLoading, autosaveKey]);
   useEffect(()=>{
@@ -140,7 +153,7 @@ export default function Home() {
   }
   function editSource(value:string) {
     setSourcePage(null); setSource(value); setNotice("");setAdvisory([]);
-    setItems(previous=>Object.fromEntries(Object.entries(previous).map(([id,value])=>[id,withoutApproval(value)])));
+    setItems(previous=>Object.fromEntries(Object.entries(previous).map(([id,value])=>[id,withoutApproval(value,true)])));
   }
   function editExtraSources(next:SourceDocument[]) {
     setExtraSources(next);setNotice("");setAdvisory([]);setAdvisoryId("");
@@ -149,7 +162,7 @@ export default function Home() {
       ...(slot.source_ids ? {source_ids:slot.source_ids.filter(id=>ids.has(id))} : {}),
       ...(slot.source_quote_id && !ids.has(slot.source_quote_id) ? {source_quote_id:"source-1",source_quote:""} : {})})));
     setItems(previous=>Object.fromEntries(Object.entries(previous).map(([id,value])=>{
-      const clean = withoutApproval(value);
+      const clean = withoutApproval(value,true);
       // Evidence in old one-source drafts was necessarily from the primary source.
       return [id,{...clean,...(clean.evidence && extraSources.length===0 ? {evidence:clean.evidence.map(entry=>({...entry,source_id:entry.source_id ?? "source-1"}))} : {})}];
     })));
@@ -182,12 +195,12 @@ export default function Home() {
   function editSlot(id:string, patch:Partial<Slot>) {
     setAdvisory([]);
     setSlots(previous=>previous.map(slot=>slot.id===id?{...slot,...patch,reason:undefined,suggested_marks:undefined}:slot));
-    setItems(previous=>previous[id]?{...previous,[id]:withoutApproval(previous[id])}:previous);
+    setItems(previous=>previous[id]?{...previous,[id]:withoutApproval(previous[id],true)}:previous);
     setNotice("");
   }
   function changeItem(id:string, patch:Partial<Item>) {
     setAdvisory([]);
-    setItems(previous=>{const current=previous[id]; if(!current)return previous; return {...previous,[id]:{...withoutApproval(current),...patch,version:current.version+1}};});
+    setItems(previous=>{const current=previous[id]; if(!current)return previous; const changesEvidence=["question","quote","evidence"].some(key=>Object.prototype.hasOwnProperty.call(patch,key)); return {...previous,[id]:{...withoutApproval(current,changesEvidence),...patch,version:current.version+1}};});
     setNotice("");
   }
   function makePlan() {
@@ -206,7 +219,7 @@ export default function Home() {
   }
   async function generate(slot:Slot, instruction = "") {
     if (errors.length) { setNotice(errors.join(" ")); return; }
-    if (!modelAvailable) { setNotice("The AI engine is unavailable. You can add questions manually."); return; }
+    if (!signedIn || !modelAvailable) { setNotice("Sign in and check AI availability before generating."); return; }
     setBusy(true); setNotice("");
     try {
       const current = items[slot.id];
@@ -221,7 +234,7 @@ export default function Home() {
     finally { setBusy(false); }
   }
   async function suggestWithLocalAi() {
-    if (!modelAvailable) {setNotice("The AI engine is unavailable. Edit the source excerpts manually.");return;}
+    if (!signedIn || !modelAvailable) {setNotice("Sign in and check AI availability before requesting suggestions.");return;}
     if (!source.trim() || !slots.length || total !== targetMarks) {setNotice("Set up the source, question counts and marks first.");return;}
     if (Object.keys(items).length && !window.confirm("New suggestions change the plan and clear recorded reviews. Existing questions remain. Continue?")) return;
     setBusy(true); setNotice("");
@@ -252,7 +265,7 @@ export default function Home() {
   }
   async function generatePaper() {
     if (errors.length) {setNotice(errors.join(" "));return;}
-    if (!modelAvailable) {setNotice("The AI engine is unavailable. You can add questions manually.");return;}
+    if (!signedIn || !modelAvailable) {setNotice("Sign in and check AI availability before generating.");return;}
     setBusy(true); setPhase("draft"); setNotice("");
     // One bounded request per missing slot. Preserve existing questions on failure.
     const additions: Record<string,Item> = {}; const failed: string[] = [];
@@ -315,6 +328,7 @@ export default function Home() {
     if(source!==content && Object.keys(items).length && !window.confirm("Replace the source and clear recorded approvals?"))return;
     editSource(content); setSourcePage({pdfPage,printedPage}); setNotice("Passage selected. Check it against the original source.");
   }
+  if (authLoading || storageOwner !== autosaveKey) return <p role="status">Loading your workspace…</p>;
   return <div className="shell">
     <aside className="sidebar"><div className="brand"><span className="brand-icon"><GraduationCap size={21}/></span><span>question<span className="brand-light">studio</span><small>TEACHER WORKSPACE</small></span></div><div className="side-label">WORKSPACE</div><div className="nav-active"><BookOpen size={17}/> Question builder</div><div className="side-bottom"><div className="side-help"><b>Teacher in control</b><p>Every question remains a draft until you review it.</p></div></div></aside>
     <main className="main"><header className="topbar"><div className="breadcrumbs">WORKSPACE / QUESTION BUILDER</div>{signedIn ? <span className="private">{session.user.email} · <button className="outline" disabled={busy} onClick={()=>void signOut().catch(()=>setNotice("Could not sign out. Please try again."))}>Sign out</button></span> : <button className="outline" disabled={authLoading || !!authError} onClick={openAuth}>Sign in / Sign up</button>}</header><div className="content">
@@ -339,18 +353,18 @@ export default function Home() {
         {slots.length>0 && <><div className="section-heading compact"><div><h2>Review your plan</h2><p>Suggestions are excerpts from the source, not AI judgements. Edit them or combine topics using semicolons.</p></div><span className="plan-count">{slots.length} QUESTIONS</span></div>
         <button className="outline" disabled={busy || !modelAvailable || !signedIn} onClick={suggestWithLocalAi}>Suggest topics with Gemini</button>
         <div className="slot-list">{slots.map((slot,index)=><button key={slot.id} className={`slot-row ${active===slot.id?"selected":""}`} disabled={busy} onClick={()=>setActive(slot.id)}><span className="slot-num">{index+1}</span><span className="slot-text"><b>{slot.topics.filter(Boolean).join(" + ") || "Add a topic"}</b><small>{FORMAT_LABELS[slot.format ?? slot.type]} · {slot.difficulty} · {slot.marks} {slot.marks===1?"mark":"marks"}</small></span><span className="slot-status">{items[slot.id]?.teacher_approved && valid(items[slot.id],source,slot,extraSources) ? "Reviewed":valid(items[slot.id],source,slot,extraSources)?"Drafted":"To draft"}</span></button>)}</div>
-        {selected && <div className="concept-edit">{documents.length>1 && <fieldset><legend>Sources for this question</legend><p className="review-info">The primary source is always included. Choose any additional sources to send for this question.</p>{documents.map(doc=><label className="field-label" key={doc.id}><input type="checkbox" checked={!selected.source_ids || selected.source_ids.includes(doc.id)} disabled={busy || doc.id==="source-1"} onChange={event=>{const current=selected.source_ids ?? documents.map(entry=>entry.id);editSlot(selected.id,{source_ids:event.target.checked?[...current,doc.id]:current.filter(id=>id!==doc.id)});}}/> {doc.title || doc.id}{doc.pdf_page ? ` (PDF page ${doc.pdf_page})` : ""}</label>)}</fieldset>}<label className="field-label" htmlFor="topics">QUESTION {slots.findIndex(s=>s.id===selected.id)+1} TOPICS <span>UP TO FIVE, SEPARATED BY SEMICOLONS</span></label><textarea id="topics" rows={3} value={selected.topics.join(";")} disabled={busy} onChange={event=>editSlot(selected.id,{topics:event.target.value.split(";")})}/><label className="field-label" htmlFor="plan-evidence-source">EXCERPT SOURCE<select id="plan-evidence-source" value={selected.source_quote_id ?? "source-1"} disabled={busy} onChange={event=>editSlot(selected.id,{source_quote_id:event.target.value,source_quote:""})}>{documentsFor(selected).map(doc=><option key={doc.id} value={doc.id}>{doc.title || doc.id}</option>)}</select></label><label className="field-label" htmlFor="plan-evidence">SOURCE EXCERPT FOR THIS QUESTION</label><textarea id="plan-evidence" rows={2} value={selected.source_quote} disabled={busy} onChange={event=>editSlot(selected.id,{source_quote:event.target.value})}/><p className="review-disclaimer">Copy an exact passage from the source; this identifies its location but does not prove support.</p>{selected.reason && <p>Suggestion: {selected.reason}</p>}{selected.suggested_marks && <p>Suggested marks: {selected.suggested_marks}. You decide whether to use them.</p>}<div className="requirements-grid"><label className="field-label">FORMAT<select value={selected.format ?? selected.type} disabled={busy} onChange={event=>changeSlotFormat(selected,event.target.value as QuestionFormat)}>{FORMATS.map(format=><option key={format} value={format}>{FORMAT_LABELS[format]}</option>)}</select></label><label className="field-label">SKILL<select value={selected.skill ?? (selected.type==="mcq"?"recall":"explain")} disabled={busy} onChange={event=>editSlot(selected.id,{skill:event.target.value as Slot["skill"]})}>{SKILLS.map(skill=><option key={skill} value={skill}>{skill}</option>)}</select></label><label className="field-label">STYLE<select value={selected.style ?? "direct"} disabled={busy} onChange={event=>editSlot(selected.id,{style:event.target.value as Slot["style"]})}>{STYLES.map(style=><option key={style} value={style}>{style.replaceAll("_"," ")}</option>)}</select></label></div><div className="requirements-grid"><label className="field-label">MARKS<input type="number" min="1" max="10" value={selected.marks} disabled={busy} onChange={event=>editSlot(selected.id,{marks:Number(event.target.value)})}/></label><label className="field-label">DIFFICULTY<select value={selected.difficulty} disabled={busy} onChange={event=>editSlot(selected.id,{difficulty:event.target.value as Slot["difficulty"]})}><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></label><label className="field-label">BLOOM LEVEL<select value={selected.bloom} disabled={busy} onChange={event=>editSlot(selected.id,{bloom:event.target.value as Slot["bloom"]})}><option value="remember">Remember</option><option value="understand">Understand</option><option value="apply">Apply</option><option value="analyze">Analyze</option><option value="evaluate">Evaluate</option></select></label></div></div>}
+        {selected && <div className="concept-edit">{documents.length>1 && <fieldset><legend>Sources for this question</legend><p className="review-info">The primary source is always included. Choose any additional sources to send for this question.</p>{documents.map(doc=><label className="field-label" key={doc.id}><input type="checkbox" checked={!selected.source_ids || selected.source_ids.includes(doc.id)} disabled={busy || doc.id==="source-1"} onChange={event=>{const current=selected.source_ids ?? documents.map(entry=>entry.id);editSlot(selected.id,sourceSelectionPatch(selected,event.target.checked?[...current,doc.id]:current.filter(id=>id!==doc.id)));}}/> {doc.title || doc.id}{doc.pdf_page ? ` (PDF page ${doc.pdf_page})` : ""}</label>)}</fieldset>}<label className="field-label" htmlFor="topics">QUESTION {slots.findIndex(s=>s.id===selected.id)+1} TOPICS <span>UP TO FIVE, SEPARATED BY SEMICOLONS</span></label><textarea id="topics" rows={3} value={selected.topics.join(";")} disabled={busy} onChange={event=>editSlot(selected.id,{topics:event.target.value.split(";")})}/><label className="field-label" htmlFor="plan-evidence-source">EXCERPT SOURCE<select id="plan-evidence-source" value={selected.source_quote_id ?? "source-1"} disabled={busy} onChange={event=>editSlot(selected.id,{source_quote_id:event.target.value,source_quote:""})}>{documentsFor(selected).map(doc=><option key={doc.id} value={doc.id}>{doc.title || doc.id}</option>)}</select></label><label className="field-label" htmlFor="plan-evidence">SOURCE EXCERPT FOR THIS QUESTION</label><textarea id="plan-evidence" rows={2} value={selected.source_quote} disabled={busy} onChange={event=>editSlot(selected.id,{source_quote:event.target.value})}/><p className="review-disclaimer">Copy an exact passage from the source; this identifies its location but does not prove support.</p>{selected.reason && <p>Suggestion: {selected.reason}</p>}{selected.suggested_marks && <p>Suggested marks: {selected.suggested_marks}. You decide whether to use them.</p>}<div className="requirements-grid"><label className="field-label">FORMAT<select value={selected.format ?? selected.type} disabled={busy} onChange={event=>changeSlotFormat(selected,event.target.value as QuestionFormat)}>{FORMATS.map(format=><option key={format} value={format}>{FORMAT_LABELS[format]}</option>)}</select></label><label className="field-label">SKILL<select value={selected.skill ?? (selected.type==="mcq"?"recall":"explain")} disabled={busy} onChange={event=>editSlot(selected.id,{skill:event.target.value as Slot["skill"]})}>{SKILLS.map(skill=><option key={skill} value={skill}>{skill}</option>)}</select></label><label className="field-label">STYLE<select value={selected.style ?? "direct"} disabled={busy} onChange={event=>editSlot(selected.id,{style:event.target.value as Slot["style"]})}>{STYLES.map(style=><option key={style} value={style}>{style.replaceAll("_"," ")}</option>)}</select></label></div><div className="requirements-grid"><label className="field-label">MARKS<input type="number" min="1" max="10" value={selected.marks} disabled={busy} onChange={event=>editSlot(selected.id,{marks:Number(event.target.value)})}/></label><label className="field-label">DIFFICULTY<select value={selected.difficulty} disabled={busy} onChange={event=>editSlot(selected.id,{difficulty:event.target.value as Slot["difficulty"]})}><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select></label><label className="field-label">BLOOM LEVEL<select value={selected.bloom} disabled={busy} onChange={event=>editSlot(selected.id,{bloom:event.target.value as Slot["bloom"]})}><option value="remember">Remember</option><option value="understand">Understand</option><option value="apply">Apply</option><option value="analyze">Analyze</option><option value="evaluate">Evaluate</option></select></label></div></div>}
         <p className="review-info">Planned {total} / {targetMarks} marks. Difficulty and Bloom are teacher-selected estimates.</p>{errors.length>0 && <p className="warning">{errors.join(" ")}</p>}
         <div className="editor-actions"><button className="primary" disabled={busy || errors.length>0 || !modelAvailable || !signedIn} onClick={generatePaper}>Generate missing questions</button><button className="outline" disabled={busy || errors.length>0} onClick={()=>setPhase("draft")}>Continue to manual draft</button></div>
         {generationProgress && <p role="status" className="review-info">{generationProgress}. Completed questions appear in the preview.</p>}
-        {!modelAvailable && <p className="review-disclaimer">Gemini is not configured. You can still plan and draft manually.</p>}</>}
+        {signedIn && !modelAvailable && <p className="review-disclaimer">Gemini is unavailable. You can still plan and draft manually.</p>}</>}
       </div></section>
       <section className="right"><div className="panel progress"><div className="progress-header"><b>Your paper at a glance</b></div><div className="metrics"><div><strong>{ready}<span>/{slots.length}</span></strong><small>Drafted</small></div><div><strong>{approved}<span>/{slots.length}</span></strong><small>Reviewed</small></div><div><strong>{total}</strong><small>Planned marks</small></div></div><p>Review every question and answer before use.</p></div>
       {slots.length>0 && <section className="panel paper-preview" aria-label="Paper draft preview"><div className="section-kicker">PAPER PREVIEW</div><h2>All questions</h2><p className="review-info">Select a question to edit it. Answers are hidden until you open them.</p>{slots.map((slot,index)=>{const draft=items[slot.id];return <article className="preview-question" key={slot.id}><div className="preview-title"><b>Question {index+1} <span>· {slot.marks} {slot.marks===1?"mark":"marks"}</span></b><button className="outline" disabled={busy} onClick={()=>{setActive(slot.id);setPhase("draft");document.getElementById("question-editor")?.scrollIntoView({behavior:"smooth",block:"start"});}}>Edit</button></div>{draft?.question ? <><p>{draft.question}</p>{draft.options && <ol type="A">{draft.options.map((option,i)=><li key={i}>{option || "—"}</li>)}</ol>}<details><summary>Show answer, evidence and marks</summary><p><b>Answer:</b> {draft.answer || "Not added"}</p>{draft.evidence ? <ul>{draft.evidence.map((entry,i)=><li key={i}><b>{entry.topic} — {documents.find(doc=>doc.id===(entry.source_id ?? "source-1"))?.title || entry.source_id || "Primary source"}:</b> {entry.quote || "Not added"}</li>)}</ul> : <p><b>Evidence:</b> {draft.quote || "Not added"}</p>}{draft.marking_points && <ul>{draft.marking_points.map((entry,i)=><li key={i}>{entry.criterion || "Not added"} — {entry.marks} marks</li>)}</ul>}</details></> : <p className="preview-empty">Not drafted yet</p>}</article>})}</section>}
       <div className="panel editor" id="question-editor"><div className="editor-top"><div><div className="section-kicker">YOUR QUESTION</div><h2>{selected ? `Question ${slots.findIndex(s=>s.id===selected.id)+1}` : "Create a plan first"}</h2>{selected && <p>{FORMAT_LABELS[selected.format ?? selected.type]} · {selected.difficulty} · {selected.marks} marks</p>}</div><span className="draft-badge">{item?.teacher_approved && selected && valid(item,source,selected,extraSources)?"REVIEWED":"DRAFT"}</span></div>
       {selected && !item && <div className="empty"><h3>Start this question</h3><p>Add a question yourself or use AI if enabled.</p><button className="primary" disabled={busy || errors.length>0} onClick={()=>makeManual(selected)}><Plus size={17}/> Add manually</button>{" "}<button className="outline" disabled={busy || errors.length>0 || !modelAvailable || !signedIn} onClick={()=>generate(selected)}>{busy?<LoaderCircle size={16} className="spin"/>:<Sparkles size={16}/>} Generate with Gemini</button></div>}
       {selected && item && <div className="item-form"><label className="field-label">QUESTION<textarea rows={3} value={item.question} disabled={busy} onChange={event=>changeItem(selected.id,{question:event.target.value})}/></label>{item.options?.map((option,index)=><label className="field-label option" key={index}>OPTION {String.fromCharCode(65+index)}<input value={option} disabled={busy} onChange={event=>changeItem(selected.id,{options:item.options!.map((value,i)=>i===index?event.target.value:value)})}/></label>)}<label className="field-label">EXPECTED ANSWER<textarea rows={2} value={item.answer} disabled={busy} onChange={event=>changeItem(selected.id,{answer:event.target.value})}/></label><QuestionEvidenceEditor item={item} slot={selected} sources={documentsFor(selected)} disabled={busy} onChange={patch=>changeItem(selected.id,patch)}/>{!valid(item,source,selected,extraSources) && <p className="warning">Check the question, answer, options, requested format, exact evidence for each topic, and the marking total.</p>}{overlapHints.length>0 && <div className="warning"><b>Possible repetition</b><ul>{overlapHints.map((hint,index)=><li key={index}>{hint}</li>)}</ul></div>}
-      <label className="field-label">AI REVISION INSTRUCTIONS<textarea rows={2} maxLength={1000} value={feedback} disabled={busy || !modelAvailable} onChange={event=>setFeedback(event.target.value)} placeholder="For example, combine both topics"/></label><div className="editor-actions"><button className="outline" disabled={busy || !modelAvailable || !feedback.trim()} onClick={()=>generate(selected,feedback)}>Revise with AI</button><button className="outline" disabled={busy || !modelAvailable || !valid(item,source,selected,extraSources)} onClick={()=>checkWithAi(selected,item)}>Check with AI</button><button className="primary" disabled={busy} onClick={approve}><Check size={16}/> Record review</button></div>{advisoryId===selected.id && advisory.length>0 && <div className="advisory"><b>AI feedback — check before use</b><ul>{advisory.map((finding,index)=><li key={index}><strong>{finding.dimension}: {finding.verdict}</strong> — {finding.reason}</li>)}</ul></div>}<label className="field-label reviewer">REVIEWER NAME<input value={reviewer} disabled={busy} onChange={event=>setReviewer(event.target.value)}/></label></div>}
+      <label className="field-label">AI REVISION INSTRUCTIONS<textarea rows={2} maxLength={1000} value={feedback} disabled={busy || !signedIn || !modelAvailable} onChange={event=>setFeedback(event.target.value)} placeholder="For example, combine both topics"/></label><div className="editor-actions"><button className="outline" disabled={busy || !signedIn || !modelAvailable || !feedback.trim()} onClick={()=>generate(selected,feedback)}>Revise with AI</button><button className="outline" disabled={busy || !signedIn || !modelAvailable || !valid(item,source,selected,extraSources)} onClick={()=>checkWithAi(selected,item)}>Check with AI</button><button className="primary" disabled={busy} onClick={approve}><Check size={16}/> Record review</button></div>{advisoryId===selected.id && advisory.length>0 && <div className="advisory"><b>AI feedback — check before use</b><ul>{advisory.map((finding,index)=><li key={index}><strong>{finding.dimension}: {finding.verdict}</strong> — {finding.reason}</li>)}</ul></div>}<label className="field-label reviewer">REVIEWER NAME<input value={reviewer} disabled={busy} onChange={event=>setReviewer(event.target.value)}/></label></div>}
       </div><div className="tip"><span>✳</span><p><b>Teacher review matters.</b> Check source support, answer correctness, ambiguity and marks. These checks do not approve the whole paper.</p></div></section></div>
       {notice && <div role="status" className="notice">{notice}<button aria-label="Dismiss message" onClick={()=>setNotice("")}>×</button></div>}
       <footer><span>QUESTION STUDIO / TEACHER WORKSPACE</span><span>Designed for thoughtful assessment.</span></footer>

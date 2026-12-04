@@ -6,6 +6,8 @@ The portal supports MCQ, short answer, long answer, very short answer, assertion
 
 New AI-generated items include exact excerpts for each assigned topic and a mark-by-mark scheme. Exact quotation proves provenance only, and a matching mark total does not prove the scheme or answer is correct. Older quote-only drafts remain importable. Similar-question warnings are advisory.
 
+When the only structural error is a mismatch between the legacy quote and the first evidence excerpt, the portal can reconcile that redundant field only if both texts occur in the same cited source and all checks pass again. It retains and displays the original quote as audit metadata. The Python engine exposes this as an opt-in `repair_quote_alias` option. This does not validate question or answer accuracy.
+
 Topic suggestions consider each question's selected source documents and identify the source for their excerpt. A lexical relevance hint does not establish support and no selected source is silently discarded. The optional AI review reports claim-level judgments and source excerpts, but model verdicts still require teacher review. The portal can download a student draft and a separate answer-key draft as plain-text files.
 
 The synthetic cross-subject cases and review checklist are in `evaluation/question_design_cases.json` and `evaluation/QUESTION_QUALITY_PLAN.md`. They are smoke tests, not a teacher-reviewed benchmark. `evaluation/smoke_results_2026-12-04.json` records a live nine-format run and preliminary quality concerns.

@@ -16,6 +16,32 @@ class GenerationTests(unittest.TestCase):
         self.assertNotIn("teacher_approved", draft["items"]["s1"])
         self.assertEqual(PLAN, original)
 
+    def test_paper_passes_earlier_valid_questions_as_untrusted_context(self):
+        requests = []
+        def generator(request):
+            requests.append(copy.deepcopy(request))
+            item = copy.deepcopy(ITEMS[request.slot["id"]])
+            item["teacher_approved"] = True
+            return item
+        generate_paper(PLAN, generator)
+        self.assertEqual(requests[0].existing_questions, ())
+        self.assertEqual(requests[1].existing_questions[0]["question"], ITEMS["s1"]["question"])
+        self.assertEqual(set(requests[1].existing_questions[0]), {"question", "topics"})
+
+    def test_failed_question_is_not_given_as_past_context(self):
+        requests = []
+        def generator(request):
+            requests.append(copy.deepcopy(request))
+            if request.slot["id"] == "s1":
+                return {"question": "Invalid draft"}
+            return copy.deepcopy(ITEMS["s2"])
+        generate_paper(PLAN, generator, max_repairs=0)
+        self.assertEqual(requests[1].existing_questions, ())
+
+    def test_existing_question_context_is_bounded(self):
+        with self.assertRaises(ValidationError):
+            generate_slot(PLAN, "s1", lambda request: {}, existing_questions=[{"question": "x" * 301, "topics": []}])
+
     def test_paper_retains_partial_failure_and_detects_duplicates(self):
         def generator(request):
             if request.slot["id"] == "s2":

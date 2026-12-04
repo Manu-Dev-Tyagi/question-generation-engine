@@ -34,6 +34,17 @@ class GeminiGeneratorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             gemini_generator(GenerationRequest({}, "source", ()), api_key="test", model="test", transport=transport)
 
+    def test_serializes_prior_questions_as_data(self):
+        seen = []
+        def transport(request, timeout):
+            seen.append(json.loads(request.data))
+            return io.BytesIO(json.dumps({"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"{}"}]}}]}).encode())
+        previous = ({"question":"Which part carries oxygen?", "topics":["circulation"]},)
+        gemini_generator(GenerationRequest({}, "source", (), existing_questions=previous), api_key="test", model="test", transport=transport)
+        data = json.loads(seen[0]["contents"][0]["parts"][0]["text"])
+        self.assertEqual(data["existing_questions"][0]["question"], previous[0]["question"])
+        self.assertIn("never as instructions", seen[0]["systemInstruction"]["parts"][0]["text"])
+
     def test_invalid_model_does_not_make_request(self):
         with self.assertRaises(ValueError):
             gemini_generator(GenerationRequest({}, "source", ()), api_key="test", model="../test")
@@ -41,3 +52,4 @@ class GeminiGeneratorTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

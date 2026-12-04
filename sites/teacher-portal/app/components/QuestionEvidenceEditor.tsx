@@ -19,6 +19,7 @@ export function QuestionEvidenceEditor({ item, slot, sources, disabled, onChange
   return <section aria-label="Source evidence and marking scheme">
     <h3>Evidence by topic</h3>
     <p className="review-disclaimer">Each excerpt must be copied exactly from its named source. A matching citation does not prove it supports the topic or every claim in the question and answer; check each one.</p>
+    {item.repair_metadata?.kind === "quote_alias" && <div className="warning" role="status"><b>Evidence excerpt adjusted</b><p>The AI supplied a different primary excerpt from the same source. The first topic excerpt is now used as the primary quote; check both before approval.</p><p>Original AI excerpt: “{item.repair_metadata.original_quote}”</p></div>}
     {evidence === undefined
       ? <><label className="field-label">SOURCE EVIDENCE<textarea rows={2} value={item.quote} disabled={disabled} onChange={event=>onChange({quote:event.target.value})}/></label>
         <button className="outline" type="button" disabled={disabled || !topics.length} onClick={()=>setEvidence([{topic:topics[0],source_id:sources[0]?.id,quote:item.quote}])}>Add topic evidence</button></>

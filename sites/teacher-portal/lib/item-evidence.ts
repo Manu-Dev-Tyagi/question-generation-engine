@@ -54,3 +54,26 @@ export function validateEvidenceAndMarks(item:Record<string,unknown>, source:str
   }
   return [...new Set(errors)];
 }
+
+export type QuoteAliasRepair = {kind:"quote_alias";original_quote:string};
+
+/**
+ * Repair only a redundant top-level quote alias when it is the sole failure.
+ * Both excerpts must be exact source text. This never repairs missing evidence,
+ * topics, citations or marking points, and does not assert semantic support.
+ */
+export function repairQuoteAlias(item:Record<string,unknown>, source:string | SourceDocument[], topics:string[], total:number): {item:Record<string,unknown>;repair_metadata:QuoteAliasRepair | null} {
+  const unchanged={item,repair_metadata:null};
+  const errors=validateEvidenceAndMarks(item,source,topics,total);
+  if (errors.length!==1 || errors[0]!=="The primary quote must match the first evidence passage.") return unchanged;
+  const sources=typeof source==="string" ? [{id:"source-1",text:source}] : source;
+  const original=item.quote;
+  if (typeof original!=="string" || !original.trim() || original.length>1500) return unchanged;
+  const first=Array.isArray(item.evidence) ? item.evidence[0] : null;
+  if (!first || typeof first!=="object" || Array.isArray(first) || typeof first.quote!=="string") return unchanged;
+  const doc=first.source_id===undefined && sources.length===1 ? sources[0] : sources.find(entry=>entry.id===first.source_id);
+  if (!doc || !doc.text.includes(original) || !doc.text.includes(first.quote)) return unchanged;
+  const candidate={...item,quote:first.quote};
+  if (validateEvidenceAndMarks(candidate,source,topics,total).length) return unchanged;
+  return {item:candidate,repair_metadata:{kind:"quote_alias",original_quote:original}};
+}

@@ -4,10 +4,23 @@ export type { Slot } from "./blueprint";
 export type SourceDocument = { id: string; text: string; title?: string; pdf_page?: number | null; printed_page?: string | null };
 export type Evidence = { topic: string; quote: string; source_id?: string };
 export type MarkingPoint = { criterion: string; marks: number | string };
-export type Item = { question: string; answer: string; quote: string; evidence?: Evidence[]; marking_points?: MarkingPoint[]; options?: string[]; version: number; teacher_approved?: boolean; approved_version?: number; reviewer?: string };
+export type RepairMetadata = {kind:"quote_alias"; original_quote:string};
+export type Item = { question: string; answer: string; quote: string; evidence?: Evidence[]; marking_points?: MarkingPoint[]; repair_metadata?:RepairMetadata; options?: string[]; version: number; teacher_approved?: boolean; approved_version?: number; reviewer?: string };
 export type PortalDraft = { source: string; sources: SourceDocument[]; topic: string; subject:string; grade:string; board:string; slots: Slot[]; items: Record<string, Item>; targetMarks: number; sourcePage: {pdfPage:number|null; printedPage:string|null}|null };
 const object = (value: unknown): Record<string, unknown> | null => value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
 const fail = (message: string): never => { throw new Error(message); };
+
+/** Audit metadata is untrusted on import and must point to an assigned source. */
+export function parseRepairMetadata(value:unknown, sources:SourceDocument[], evidence:Evidence[] | undefined):RepairMetadata {
+  const data=object(value);
+  const first=evidence?.[0], sourceId=first?.source_id ?? (sources.length===1 ? sources[0].id : undefined);
+  const source=sources.find(entry=>entry.id===sourceId);
+  if (!data || data.kind!=="quote_alias" || typeof data.original_quote!=="string" || !data.original_quote.trim() ||
+      data.original_quote.length>1500 || !first || data.original_quote===first.quote || !source?.text.includes(data.original_quote)) {
+    throw new Error("Invalid evidence-repair metadata.");
+  }
+  return {kind:"quote_alias",original_quote:data.original_quote};
+}
 
 /** Structure/provenance checks only. An exact quote does not establish semantic support. */
 export function validEvidenceAndMarks(item: Item, slot: Slot, source: string | SourceDocument[]): boolean {
@@ -86,6 +99,7 @@ export function parsePortalDraft(text: string): PortalDraft {
     if (slot.type === "mcq" && (!Array.isArray(item.options) || item.options.length !== 4 || !item.options.every(v => typeof v === "string"))) return fail(`Question ${id} needs four options.`);
     if (slot.type === "short_answer" && item.options !== undefined) return fail(`Question ${id} has unexpected options.`);
     const clean: Item = {question:item.question,answer:item.answer,quote:item.quote,version:item.version as number};
+    const assignedSources = slot.source_ids ? sources.filter(entry=>slot.source_ids!.includes(entry.id)) : sources;
     if (slot.type === "mcq") clean.options = item.options as string[];
     if (item.evidence !== undefined) {
       if (!Array.isArray(item.evidence) || item.evidence.length > 20 || item.evidence.some(entry => {
@@ -93,6 +107,10 @@ export function parsePortalDraft(text: string): PortalDraft {
       return !value || typeof value.topic !== "string" || value.topic.length > 200 || typeof value.quote !== "string" || value.quote.length > 1500 || (value.source_id !== undefined && (typeof value.source_id !== "string" || !sourceIds.has(value.source_id)));
       })) return fail(`Question ${id} has invalid evidence.`);
       clean.evidence = item.evidence as Evidence[];
+    }
+    if (item.repair_metadata !== undefined) {
+      try {clean.repair_metadata=parseRepairMetadata(item.repair_metadata,assignedSources,clean.evidence);}
+      catch {return fail(`Question ${id} has invalid evidence-repair metadata.`);}
     }
     if (item.marking_points !== undefined) {
       if (!Array.isArray(item.marking_points) || item.marking_points.length > 50 || item.marking_points.some(entry => {
@@ -103,7 +121,6 @@ export function parsePortalDraft(text: string): PortalDraft {
       clean.marking_points = item.marking_points as MarkingPoint[];
     }
     if (item.teacher_approved === true) {
-      const assignedSources = slot.source_ids ? sources.filter(entry=>slot.source_ids!.includes(entry.id)) : sources;
       if (item.approved_version !== item.version || typeof item.reviewer !== "string" || !item.reviewer.trim() || !item.question.trim() || !matchesFormat(slot.format ?? slot.type,item.question) || !item.answer.trim() || !item.quote.trim() || !assignedSources.some(entry=>entry.text.includes(item.quote as string)) || !validEvidenceAndMarks(clean,slot,assignedSources.length === 1 ? assignedSources[0].text : assignedSources) || (slot.type === "mcq" && (!clean.options!.every(o=>o.trim() && !forbiddenMcqOption(o)) || new Set(clean.options!.map(o=>o.trim().toLocaleLowerCase())).size !== 4 || !clean.options!.includes(item.answer)))) return fail(`Question ${id} has an invalid recorded review.`);
       clean.teacher_approved = true; clean.approved_version = clean.version; clean.reviewer = item.reviewer;
     } else if (item.teacher_approved !== undefined && item.teacher_approved !== false) return fail(`Question ${id} has an invalid review status.`);

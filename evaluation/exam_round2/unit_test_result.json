@@ -1,0 +1,617 @@
+{
+  "metadata": {
+    "exam_type": "unit_test",
+    "class": "10",
+    "subject": "Science",
+    "chapter": "Life Processes",
+    "source_url": "https://www.ncert.nic.in/textbook/pdf/jesc105.pdf",
+    "source_kind": "original NCERT-aligned synopsis",
+    "note": "Illustrative single-chapter paper; not an official CBSE pattern or full syllabus."
+  },
+  "plan": {
+    "total_marks": "20",
+    "bloom_weights": {
+      "remember": "0.5",
+      "understand": "0.3",
+      "apply": "0.1",
+      "analyze": "0.1",
+      "evaluate": "0.0"
+    },
+    "sources": [
+      {
+        "id": "life-processes",
+        "text": "Class 10 science: life processes — original reference synopsis\n\nLiving organisms need ongoing maintenance. Nutrition supplies materials and energy sources; respiration releases usable energy from food; transport distributes substances; excretion removes metabolic wastes. A multicellular organism has many cells that are not in direct contact with the environment, so simple diffusion alone is inadequate for supplying every cell.\n\nNutrition in plants: Green plants and certain other autotrophs make carbohydrates from carbon dioxide and water using light energy captured by chlorophyll. Oxygen is released during photosynthesis. Some carbohydrate is stored as starch. Carbon dioxide enters leaves through stomatal pores. Guard cells control the opening and closing of stomata, balancing gas exchange with water loss. Roots absorb water and minerals from the soil.\n\nNutrition in humans: Food travels through the mouth, food pipe, stomach, small intestine and large intestine. Saliva begins starch digestion. Muscular contractions move food along the gut. The stomach secretes acid and digestive enzymes, while mucus protects its lining. Bile produced by the liver helps break large fat droplets into smaller ones; pancreatic and intestinal enzymes assist digestion. The small intestine absorbs digested nutrients through villi, which increase absorption surface area.\n\nBreathing and respiration: Breathing moves air into and out of the lungs; cellular respiration breaks down food molecules to release usable energy. In humans, the lungs contain many alveoli with thin walls, a rich blood supply and a large surface area, supporting gas exchange. Haemoglobin carries oxygen in the blood. Aerobic respiration uses oxygen and produces carbon dioxide and water; anaerobic pathways operate without oxygen and release less energy. Yeast can produce ethanol and carbon dioxide anaerobically; working muscles may form lactic acid when oxygen is insufficient.\n\nTransport in humans: Blood consists of plasma and formed elements including red cells, white cells and platelets. The heart pumps blood through arteries, veins and capillaries. Arteries carry blood away from the heart; veins carry it towards the heart. Capillaries allow exchange with tissues. In double circulation blood passes through the heart twice during one complete circuit: one pathway connects heart and lungs, the other connects heart and body. Separation of oxygen-rich and oxygen-poor blood supports efficient oxygen delivery.\n\nTransport in plants: Xylem carries water and dissolved minerals from roots toward other parts. Water loss through leaves contributes to an upward pull. Phloem transports sugars made in leaves to other parts where they are needed or stored. The movement of food through phloem can occur in different directions, depending on sources and sinks.\n\nExcretion: Human kidneys filter blood; microscopic units called nephrons help form urine through filtration and selective reabsorption. Urine passes from the kidneys through ureters to the urinary bladder and leaves through the urethra. Plants can store some waste in vacuoles, leaves, gums or resins, or release some wastes into surrounding soil. Removal of undigested food from the digestive tract is egestion, distinct from excretion of metabolic wastes."
+      }
+    ],
+    "slots": [
+      {
+        "id": "q1",
+        "type": "mcq",
+        "format": "mcq",
+        "skill": "recall",
+        "style": "direct",
+        "bloom": "remember",
+        "marks": "1",
+        "difficulty": "easy",
+        "topics": [
+          "photosynthesis"
+        ],
+        "source_id": "life-processes",
+        "grade": "10",
+        "subject": "Science",
+        "chapter": "Life Processes",
+        "exam_type": "unit_test",
+        "require_evidence_and_marking": true
+      },
+      {
+        "id": "q2",
+        "type": "mcq",
+        "format": "mcq",
+        "skill": "recall",
+        "style": "direct",
+        "bloom": "remember",
+        "marks": "1",
+        "difficulty": "easy",
+        "topics": [
+          "respiration"
+        ],
+        "source_id": "life-processes",
+        "grade": "10",
+        "subject": "Science",
+        "chapter": "Life Processes",
+        "exam_type": "unit_test",
+        "require_evidence_and_marking": true
+      },
+      {
+        "id": "q3",
+        "type": "mcq",
+        "format": "mcq",
+        "skill": "recall",
+        "style": "direct",
+        "bloom": "remember",
+        "marks": "1",
+        "difficulty": "easy",
+        "topics": [
+          "human circulation"
+        ],
+        "source_id": "life-processes",
+        "grade": "10",
+        "subject": "Science",
+        "chapter": "Life Processes",
+        "exam_type": "unit_test",
+        "require_evidence_and_marking": true
+      },
+      {
+        "id": "q4",
+        "type": "mcq",
+        "format": "assertion_reason",
+        "skill": "explain",
+        "style": "source",
+        "bloom": "understand",
+        "marks": "1",
+        "difficulty": "medium",
+        "topics": [
+          "stomata",
+          "water loss"
+        ],
+        "source_id": "life-processes",
+        "grade": "10",
+        "subject": "Science",
+        "chapter": "Life Processes",
+        "exam_type": "unit_test",
+        "require_evidence_and_marking": true
+      },
+      {
+        "id": "q5",
+        "type": "short_answer",
+        "format": "very_short_answer",
+        "skill": "recall",
+        "style": "direct",
+        "bloom": "remember",
+        "marks": "1",
+        "difficulty": "easy",
+        "topics": [
+          "nutrition"
+        ],
+        "source_id": "life-processes",
+        "grade": "10",
+        "subject": "Science",
+        "chapter": "Life Processes",
+        "exam_type": "unit_test",
+        "require_evidence_and_marking": true
+      },
+      {
+        "id": "q6",
+        "type": "short_answer",
+        "format": "very_short_answer",
+        "skill": "recall",
+        "style": "direct",
+        "bloom": "remember",
+        "marks": "1",
+        "difficulty": "easy",
+        "topics": [
+          "excretion"
+        ],
+        "source_id": "life-processes",
+        "grade": "10",
+        "subject": "Science",
+        "chapter": "Life Processes",
+        "exam_type": "unit_test",
+        "require_evidence_and_marking": true
+      },
+      {
+        "id": "q7",
+        "type": "short_answer",
+        "format": "short_answer",
+        "skill": "explain",
+        "style": "direct",
+        "bloom": "understand",
+        "marks": "3",
+        "difficulty": "medium",
+        "topics": [
+          "digestion"
+        ],
+        "source_id": "life-processes",
+        "grade": "10",
+        "subject": "Science",
+        "chapter": "Life Processes",
+        "exam_type": "unit_test",
+        "require_evidence_and_marking": true
+      },
+      {
+        "id": "q8",
+        "type": "short_answer",
+        "format": "short_answer",
+        "skill": "compare",
+        "style": "direct",
+        "bloom": "analyze",
+        "marks": "3",
+        "difficulty": "medium",
+        "topics": [
+          "aerobic respiration",
+          "anaerobic respiration"
+        ],
+        "source_id": "life-processes",
+        "grade": "10",
+        "subject": "Science",
+        "chapter": "Life Processes",
+        "exam_type": "unit_test",
+        "require_evidence_and_marking": true
+      },
+      {
+        "id": "q9",
+        "type": "short_answer",
+        "format": "short_answer",
+        "skill": "explain",
+        "style": "source",
+        "bloom": "understand",
+        "marks": "3",
+        "difficulty": "medium",
+        "topics": [
+          "plant transport"
+        ],
+        "source_id": "life-processes",
+        "grade": "10",
+        "subject": "Science",
+        "chapter": "Life Processes",
+        "exam_type": "unit_test",
+        "require_evidence_and_marking": true
+      },
+      {
+        "id": "q10",
+        "type": "short_answer",
+        "format": "case_based",
+        "skill": "apply",
+        "style": "scenario",
+        "bloom": "apply",
+        "marks": "5",
+        "difficulty": "medium",
+        "topics": [
+          "photosynthesis",
+          "stomata"
+        ],
+        "source_id": "life-processes",
+        "grade": "10",
+        "subject": "Science",
+        "chapter": "Life Processes",
+        "exam_type": "unit_test",
+        "require_evidence_and_marking": true
+      }
+    ]
+  },
+  "items": {
+    "q1": {
+      "question": "During the process of photosynthesis in green plants, which substance is released as a byproduct?",
+      "answer": "Oxygen",
+      "options": [
+        "Carbon dioxide",
+        "Oxygen",
+        "Water",
+        "Starch"
+      ],
+      "quote": "Oxygen is released during photosynthesis.",
+      "evidence": [
+        {
+          "topic": "photosynthesis",
+          "quote": "Oxygen is released during photosynthesis."
+        }
+      ],
+      "marking_points": [
+        {
+          "criterion": "Correctly identifying oxygen as the byproduct released during photosynthesis",
+          "marks": "1"
+        }
+      ],
+      "version": 1
+    },
+    "q2": {
+      "question": "What is the primary function of cellular respiration in living organisms?",
+      "answer": "To break down food molecules to release usable energy",
+      "options": [
+        "To remove metabolic wastes from the body",
+        "To break down food molecules to release usable energy",
+        "To transport oxygen throughout the bloodstream",
+        "To synthesize carbohydrates from water and carbon dioxide"
+      ],
+      "quote": "cellular respiration breaks down food molecules to release usable energy.",
+      "evidence": [
+        {
+          "topic": "respiration",
+          "quote": "cellular respiration breaks down food molecules to release usable energy."
+        }
+      ],
+      "marking_points": [
+        {
+          "criterion": "Identifies the core process of cellular respiration as releasing energy from food",
+          "marks": "1"
+        }
+      ],
+      "version": 1
+    },
+    "q3": {
+      "question": "Which component of blood is specifically responsible for carrying oxygen in humans according to the text?",
+      "options": [
+        "White cells",
+        "Haemoglobin",
+        "Platelets",
+        "Plasma"
+      ],
+      "answer": "Haemoglobin",
+      "quote": "Haemoglobin carries oxygen in the blood.",
+      "evidence": [
+        {
+          "topic": "human circulation",
+          "quote": "Haemoglobin carries oxygen in the blood."
+        }
+      ],
+      "marking_points": [
+        {
+          "criterion": "Identifies haemoglobin as the oxygen carrier in blood as stated in the text.",
+          "marks": "1"
+        }
+      ],
+      "version": 1
+    },
+    "q4": {
+      "question": "Assertion (A): Guard cells regulate the opening and closing of stomata in plant leaves.\nReason (R): The movement of guard cells is necessary to balance gas exchange with water loss.\n\nOptions:\n(a) Both (A) and (R) are true and (R) is the correct explanation of (A).\n(b) Both (A) and (R) are true but (R) is not the correct explanation of (A).\n(c) (A) is true but (R) is false.\n(d) (A) is false but (R) is true.",
+      "answer": "(a) Both (A) and (R) are true and (R) is the correct explanation of (A).",
+      "quote": "Guard cells control the opening and closing of stomata, balancing gas exchange with water loss.",
+      "evidence": [
+        {
+          "topic": "stomata",
+          "quote": "Guard cells control the opening and closing of stomata, balancing gas exchange with water loss."
+        },
+        {
+          "topic": "water loss",
+          "quote": "Guard cells control the opening and closing of stomata, balancing gas exchange with water loss."
+        }
+      ],
+      "marking_points": [
+        {
+          "criterion": "Correctly identifies that both the assertion and reason are true statements directly supported by the text, and the reason explains the purpose of the stomatal control mechanism.",
+          "marks": "1"
+        }
+      ]
+    },
+    "q5": {
+      "question": "What is the primary role of nutrition in living organisms?",
+      "answer": "Nutrition supplies materials and energy sources.",
+      "quote": "Nutrition supplies materials and energy sources; respiration releases usable energy from food; transport distributes substances; excretion removes metabolic wastes.",
+      "evidence": [
+        {
+          "topic": "nutrition",
+          "quote": "Nutrition supplies materials and energy sources; respiration releases usable energy from food; transport distributes substances; excretion removes metabolic wastes."
+        }
+      ],
+      "marking_points": [
+        {
+          "criterion": "States that nutrition supplies materials and energy sources.",
+          "marks": "1"
+        }
+      ],
+      "version": 1
+    },
+    "q6": {
+      "question": "What is the function of excretion in living organisms?",
+      "answer": "It removes metabolic wastes.",
+      "quote": "excretion removes metabolic wastes.",
+      "evidence": [
+        {
+          "topic": "excretion",
+          "quote": "excretion removes metabolic wastes."
+        }
+      ],
+      "marking_points": [
+        {
+          "criterion": "States that excretion removes metabolic wastes",
+          "marks": "1"
+        }
+      ],
+      "version": 1
+    },
+    "q7": {
+      "question": "How does the small intestine facilitate the absorption of nutrients during digestion?",
+      "answer": "The small intestine absorbs digested nutrients through villi, which increase the absorption surface area.",
+      "quote": "The small intestine absorbs digested nutrients through villi, which increase absorption surface area.",
+      "evidence": [
+        {
+          "topic": "digestion",
+          "quote": "The small intestine absorbs digested nutrients through villi, which increase absorption surface area."
+        }
+      ],
+      "marking_points": [
+        {
+          "criterion": "Identifies that the small intestine is responsible for nutrient absorption.",
+          "marks": "1"
+        },
+        {
+          "criterion": "Mentions that villi are the structures used for absorption.",
+          "marks": "1"
+        },
+        {
+          "criterion": "Explains that villi increase the surface area available for absorption.",
+          "marks": "1"
+        }
+      ],
+      "version": 1
+    },
+    "q8": {
+      "question": "Analyze the fundamental differences between aerobic and anaerobic respiration in terms of their oxygen dependence, energy yield, and the specific chemical end-products generated in biological systems.",
+      "answer": "Aerobic respiration requires oxygen to produce carbon dioxide and water, yielding a higher amount of energy. Conversely, anaerobic respiration occurs without oxygen, results in a lower energy release, and produces ethanol and carbon dioxide in yeast or lactic acid in human muscles.",
+      "quote": "Aerobic respiration uses oxygen and produces carbon dioxide and water; anaerobic pathways operate without oxygen and release less energy. Yeast can produce ethanol and carbon dioxide anaerobically; working muscles may form lactic acid when oxygen is insufficient.",
+      "evidence": [
+        {
+          "topic": "aerobic respiration",
+          "quote": "Aerobic respiration uses oxygen and produces carbon dioxide and water;"
+        },
+        {
+          "topic": "anaerobic respiration",
+          "quote": "anaerobic pathways operate without oxygen and release less energy. Yeast can produce ethanol and carbon dioxide anaerobically; working muscles may form lactic acid when oxygen is insufficient."
+        }
+      ],
+      "marking_points": [
+        {
+          "criterion": "Identified that aerobic respiration requires oxygen while anaerobic respiration functions without it.",
+          "marks": "1"
+        },
+        {
+          "criterion": "Stated that aerobic respiration releases more energy while anaerobic respiration releases less energy.",
+          "marks": "1"
+        },
+        {
+          "criterion": "Contrasted the specific end-products: carbon dioxide and water for aerobic versus ethanol/carbon dioxide or lactic acid for anaerobic respiration.",
+          "marks": "1"
+        }
+      ]
+    },
+    "q9": {
+      "question": "Explain the distinct roles of xylem and phloem in plant transport based on the text.",
+      "answer": "Xylem carries water and dissolved minerals absorbed from the soil by the roots toward other parts of the plant, aided by an upward pull from water loss through leaves. In contrast, phloem transports sugars synthesized in the leaves to other plant parts where they are needed or stored, and this movement can occur in different directions depending on sources and sinks.",
+      "quote": "Xylem carries water and dissolved minerals from roots toward other parts. Water loss through leaves contributes to an upward pull. Phloem transports sugars made in leaves to other parts where they are needed or stored. The movement of food through phloem can occur in different directions, depending on sources and sinks.",
+      "evidence": [
+        {
+          "topic": "plant transport",
+          "quote": "Xylem carries water and dissolved minerals from roots toward other parts. Water loss through leaves contributes to an upward pull. Phloem transports sugars made in leaves to other parts where they are needed or stored. The movement of food through phloem can occur in different directions, depending on sources and sinks."
+        }
+      ],
+      "marking_points": [
+        {
+          "criterion": "Explains the function of xylem in transporting water and dissolved minerals from roots",
+          "marks": "1"
+        },
+        {
+          "criterion": "Explains the function of phloem in transporting sugars from leaves to other parts",
+          "marks": "1"
+        },
+        {
+          "criterion": "Mentions that phloem transport can occur in different directions based on sources and sinks",
+          "marks": "1"
+        }
+      ],
+      "version": 1
+    },
+    "q10": {
+      "question": "Scenario: A botanist observes a plant species living in a hot, arid environment. The plant must acquire carbon dioxide for photosynthesis, but it risks dehydration if the leaf surface remains too open. Describe the biochemical process by which the plant produces food and the specific regulatory mechanism it employs to balance gas entry with water retention.",
+      "answer": "During photosynthesis, green plants use light energy captured by chlorophyll to convert carbon dioxide and water into carbohydrates, releasing oxygen in the process. To manage water loss while allowing carbon dioxide to enter for this process, the plant uses stomatal pores, where guard cells regulate the opening and closing of the stomata to maintain a balance between gas exchange and water loss.",
+      "quote": "Green plants and certain other autotrophs make carbohydrates from carbon dioxide and water using light energy captured by chlorophyll. Oxygen is released during photosynthesis. Some carbohydrate is stored as starch. Carbon dioxide enters leaves through stomatal pores. Guard cells control the opening and closing of stomata, balancing gas exchange with water loss.",
+      "evidence": [
+        {
+          "topic": "photosynthesis",
+          "quote": "Green plants and certain other autotrophs make carbohydrates from carbon dioxide and water using light energy captured by chlorophyll."
+        },
+        {
+          "topic": "stomata",
+          "quote": "Carbon dioxide enters leaves through stomatal pores. Guard cells control the opening and closing of stomata, balancing gas exchange with water loss."
+        }
+      ],
+      "marking_points": [
+        {
+          "criterion": "Identifies that green plants create carbohydrates from carbon dioxide and water using light energy captured by chlorophyll.",
+          "marks": "2"
+        },
+        {
+          "criterion": "Notes that oxygen is released as a byproduct of photosynthesis.",
+          "marks": "1"
+        },
+        {
+          "criterion": "Explains that carbon dioxide enters the leaves through stomatal pores.",
+          "marks": "1"
+        },
+        {
+          "criterion": "States that guard cells manage the opening and closing of stomata to balance gas exchange against water loss.",
+          "marks": "1"
+        }
+      ]
+    }
+  },
+  "generation": {
+    "q1": {
+      "status": "code_checked",
+      "attempts": 1,
+      "errors": [],
+      "model": "gemini-3.1-flash-lite"
+    },
+    "q2": {
+      "status": "code_checked",
+      "attempts": 1,
+      "errors": [],
+      "model": "gemini-3.1-flash-lite"
+    },
+    "q3": {
+      "status": "code_checked",
+      "attempts": 1,
+      "errors": [],
+      "model": "gemini-3.5-flash-lite"
+    },
+    "q4": {
+      "status": "unverified",
+      "attempts": 2,
+      "errors": [
+        "MCQ requires four non-empty options"
+      ],
+      "model": "gemini-3.5-flash-lite"
+    },
+    "q5": {
+      "status": "code_checked",
+      "attempts": 1,
+      "errors": [],
+      "model": "gemini-3.5-flash-lite"
+    },
+    "q6": {
+      "status": "code_checked",
+      "attempts": 1,
+      "errors": [],
+      "model": "gemini-3.5-flash-lite"
+    },
+    "q7": {
+      "status": "code_checked",
+      "attempts": 2,
+      "errors": [],
+      "model": "gemini-3.1-flash-lite"
+    },
+    "q8": {
+      "status": "unverified",
+      "attempts": 2,
+      "errors": [
+        "quote must match the first evidence passage"
+      ],
+      "model": "gemini-3.1-flash-lite"
+    },
+    "q9": {
+      "status": "code_checked",
+      "attempts": 1,
+      "errors": [],
+      "model": "gemini-3.5-flash-lite"
+    },
+    "q10": {
+      "status": "unverified",
+      "attempts": 2,
+      "errors": [
+        "quote must match the first evidence passage"
+      ],
+      "model": "gemini-3.1-flash-lite"
+    }
+  },
+  "review": {
+    "slot_count": 10,
+    "total_marks": "20",
+    "bloom_quotas": {
+      "remember": 5,
+      "understand": 3,
+      "apply": 1,
+      "analyze": 1,
+      "evaluate": 0
+    },
+    "items": [
+      {
+        "slot_id": "q1",
+        "errors": [],
+        "status": "needs_review"
+      },
+      {
+        "slot_id": "q2",
+        "errors": [],
+        "status": "needs_review"
+      },
+      {
+        "slot_id": "q3",
+        "errors": [],
+        "status": "needs_review"
+      },
+      {
+        "slot_id": "q4",
+        "errors": [
+          "MCQ requires four non-empty options"
+        ],
+        "status": "needs_review"
+      },
+      {
+        "slot_id": "q5",
+        "errors": [],
+        "status": "needs_review"
+      },
+      {
+        "slot_id": "q6",
+        "errors": [],
+        "status": "needs_review"
+      },
+      {
+        "slot_id": "q7",
+        "errors": [],
+        "status": "needs_review"
+      },
+      {
+        "slot_id": "q8",
+        "errors": [
+          "quote must match the first evidence passage"
+        ],
+        "status": "needs_review"
+      },
+      {
+        "slot_id": "q9",
+        "errors": [],
+        "status": "needs_review"
+      },
+      {
+        "slot_id": "q10",
+        "errors": [
+          "quote must match the first evidence passage"
+        ],
+        "status": "needs_review"
+      }
+    ],
+    "source_coverage": [
+      {
+        "source_id": "life-processes",
+        "planned_slots": 10,
+        "structurally_valid_items": 7,
+        "approved_items": 0
+      }
+    ],
+    "duplicate_question_slots": [],
+    "unexpected_item_ids": [],
+    "paper_errors": [],
+    "ready_for_paper_review": false,
+    "paper_approved": false
+  }
+}

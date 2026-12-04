@@ -15,6 +15,16 @@ test('imports separate source citations and preserves selected documents', () =>
   assert.throws(()=>parsePortalDraft(JSON.stringify(draft)));
 });
 
+test('preserves quote-repair provenance only when the original quote belongs to the cited document',()=>{
+  const draft=sample();
+  draft.plan.sources.push({id:'source-2',title:'Water',text:'Water supports plants.'});
+  draft.plan.slots[0].source_ids=['source-1','source-2'];
+  Object.assign(draft.items.q1,{quote:'Water supports plants.',evidence:[{topic:'Concept 1',source_id:'source-2',quote:'Water supports plants.'}],marking_points:[{criterion:'Correct answer',marks:1}],repair_metadata:{kind:'quote_alias',original_quote:'supports plants.'}});
+  assert.deepEqual(parsePortalDraft(JSON.stringify(draft)).items.q1.repair_metadata,draft.items.q1.repair_metadata);
+  draft.items.q1.repair_metadata.original_quote='Light helps plants.';
+  assert.throws(()=>parsePortalDraft(JSON.stringify(draft)),/repair metadata/);
+});
+
 test('restores a planning excerpt from the named secondary source',()=>{
   const draft=sample();
   draft.plan.sources.push({id:'source-2',title:'Chapter 2',text:'Water supports plants.'});
