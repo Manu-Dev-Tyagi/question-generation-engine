@@ -11,6 +11,7 @@ export function inspectPaperPreflight(source: string, sources: SourceDocument[],
     const item = items[slot.id]; const label = `Question ${index + 1}`;
     const add = (severity: PreflightIssue["severity"], message: string) => issues.push({severity, message:`${label}: ${message}`, questionId:slot.id});
     if (!item?.question.trim()) { add("blocker", "Question draft is missing."); continue; }
+    if (!item.image && /\b(?:shown|given|provided|illustrated|following|above|below)\s+(?:(?:in|the|a)\s+){0,3}(?:figure|diagram|image|illustration)\b|\b(?:figure|diagram|image|illustration)\s+(?:shown|given|provided|above|below)\b/i.test(item.question)) add("blocker", "The question refers to a figure, but no image is attached.");
     if (item.image) add("unchecked", "Check that the figure loads, is accurate, has permission for use and appears correctly in the student preview.");
     if (!item.answer.trim()) add("blocker", "Expected answer is missing.");
     if (!matchesFormat(slot.format ?? slot.type,item.question)) add("blocker", "Required format structure is missing.");

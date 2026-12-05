@@ -18,3 +18,11 @@ test("preflight surfaces repeated wording as an editable warning",()=>{
   const issues=inspectPaperPreflight(source,[{id:"source-1",text:source}],slots,{q1:item,q2:{...item,question:" WHAT do plants use? "}},2);
   assert.ok(issues.some(i=>i.severity==="warning"&&i.questionId==="q2"&&i.message.includes("Question 1")));
 });
+
+
+test("flags an absent referenced figure without flagging a drawing instruction",()=>{
+ const inspect=(question:string)=>inspectPaperPreflight(source,[{id:"source-1",text:source}],[slot],{q1:{...item,question}},1);
+ assert.ok(inspect("What is shown in the diagram below?").some(i=>i.severity==="blocker"&&i.message.includes("no image")));
+ assert.ok(inspect("Study the following diagram and identify the plant.").some(i=>i.severity==="blocker"&&i.message.includes("no image")));
+ assert.ok(!inspect("Draw a labelled diagram of a plant.").some(i=>i.message.includes("no image")));
+});
