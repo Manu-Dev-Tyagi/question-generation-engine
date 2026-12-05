@@ -1,4 +1,3 @@
-import { env } from "cloudflare:workers";
 import { authFailure, requestAuth } from "../../../lib/server-auth";
 import { readBoundedText } from "../../../lib/request-body";
 import { parseDesign } from "../../../lib/question-design";
@@ -29,7 +28,7 @@ export async function POST(request: Request) {
     !selectSourceDocuments(documents,primary,slot.source_ids)) || new Set(slots.map(slot => slot.id)).size !== slots.length) {
     return Response.json({ error: "Check the source and question requirements." }, { status: 400 });
   }
-  const config = env as unknown as Record<string, string | undefined>;
+  const config = process.env;
   if (config.ENABLE_EXTERNAL_MODEL !== "true" || !config.GEMINI_API_KEY) return Response.json({ error: "AI suggestions are not configured on this server." }, { status: 503 });
 
   const suggestions: Suggestion[] = [];

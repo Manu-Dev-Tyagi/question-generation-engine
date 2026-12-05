@@ -1,4 +1,3 @@
-import { env } from "cloudflare:workers";
 import { authFailure, requestAuth } from "../../../lib/server-auth";
 import { preparePaper, safePaper, prompts, validateFindings, type ReviewKind } from "../../../lib/assessment";
 import { readBoundedText } from "../../../lib/request-body";
@@ -17,7 +16,7 @@ export async function POST(request: Request) {
     kind = body.kind as ReviewKind;
     draft = preparePaper(body.paper);
   } catch (error) { return Response.json({error:error instanceof Error ? error.message : "Invalid draft."},{status:400}); }
-  const config = env as unknown as Record<string,string | undefined>;
+  const config = process.env;
   if (config.ENABLE_EXTERNAL_MODEL !== "true") return Response.json({error:"AI review is disabled in free mode."},{status:503});
   const key = config.GEMINI_API_KEY;
   if (!key) return Response.json({error:"Review is not configured yet."},{status:503});

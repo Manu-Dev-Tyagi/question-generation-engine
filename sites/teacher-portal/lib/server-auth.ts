@@ -1,10 +1,9 @@
 import { createClient } from "@supabase/supabase-js";
-import { env } from "cloudflare:workers";
 import { verifyBearer, type AuthResult } from "./access-token";
 
 /** Verify every request with Supabase Auth; never trust a decoded token alone. */
 export async function requestAuth(request: Request): Promise<AuthResult> {
-  const config = env as unknown as Record<string, string | undefined>;
+  const config = process.env;
   const url = config.SUPABASE_URL;
   const key = config.SUPABASE_PUBLISHABLE_KEY;
   if (!url || !/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url) || !key || !/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)) return "unavailable";

@@ -1,4 +1,3 @@
-import { env } from "cloudflare:workers";
 import { authFailure, requestAuth } from "../../../lib/server-auth";
 import { forbiddenMcqOption } from "../../../lib/blueprint";
 import { readBoundedText } from "../../../lib/request-body";
@@ -21,7 +20,7 @@ async function generateQuestion(request: Request) {
   let body: Record<string, unknown>;
   try { body = JSON.parse(await readBoundedText(request, 350000)) as Record<string, unknown>; } catch { return Response.json({ error: "Invalid or oversized request." }, { status: 400 }); }
   if (!body || typeof body !== "object" || Array.isArray(body)) return Response.json({ error: "Invalid request." }, { status: 400 });
-  const config = env as unknown as Record<string, string | undefined>;
+  const config = process.env;
   if (config.ENABLE_EXTERNAL_MODEL !== "true") return Response.json({ error: "AI drafting is not enabled on this server. You can enter questions manually." }, { status: 503 });
   const documents = parseSourceDocuments(body.sources, body.source);
   const sources = documents && selectSourceDocuments(documents,body.source_id,body.source_ids);
