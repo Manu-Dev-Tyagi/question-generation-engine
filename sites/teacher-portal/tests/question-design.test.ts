@@ -58,3 +58,16 @@ test("grade, subject and board are optional bounded text", () => {
   assert.equal(educationalContext({grade:"x".repeat(101)}),null);
   assert.equal(educationalContext({grade:10}),null);
 });
+
+test("every visible question format derives the same answer structure across planning and API validation", async () => {
+  const { FORMATS, formatType } = await import("../lib/question-design");
+  const { reconcileFormats } = await import("../lib/blueprint");
+  for (const format of FORMATS) {
+    const [slot] = reconcileFormats([], {[format]:1}, []);
+    const expected = format === "mcq" || format === "assertion_reason" ? "mcq" : "short_answer";
+    assert.equal(formatType(format), expected);
+    assert.equal(slot.type, expected);
+    assert.equal(parseDesign({format,type:slot.type})?.format,format);
+    assert.equal(parseDesign({format,type:expected === "mcq" ? "short_answer" : "mcq"}),null);
+  }
+});

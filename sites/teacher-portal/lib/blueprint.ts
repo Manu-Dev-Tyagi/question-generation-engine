@@ -1,12 +1,11 @@
 /** Teacher-controlled, source-backed question planning helpers. */
-import { FORMATS, SKILLS, STYLES, hasFormatStructure, type QuestionFormat, type Skill, type QuestionStyle } from "./question-design";
-export { FORMATS, SKILLS, STYLES } from "./question-design";
-export type { QuestionFormat, Skill, QuestionStyle } from "./question-design";
-export type QuestionType = "mcq" | "short_answer";
+import { FORMATS, SKILLS, STYLES, formatType, hasFormatStructure, type QuestionFormat, type Skill, type QuestionStyle } from "./question-design";
+export { FORMATS, SKILLS, STYLES, formatType } from "./question-design";
+export type { QuestionFormat, QuestionType, Skill, QuestionStyle } from "./question-design";
+type QuestionType = ReturnType<typeof formatType>;
 export type BloomLevel = "remember" | "understand" | "apply" | "analyze" | "evaluate";
 export type Difficulty = "easy" | "medium" | "hard";
 export const FORMAT_LABELS: Record<QuestionFormat,string> = {mcq:"Multiple choice",short_answer:"Short answer",long_answer:"Long answer",very_short_answer:"Very short answer",assertion_reason:"Assertion–reason",case_based:"Case-based",numerical:"Numerical",matching:"Matching",fill_blank:"Fill in the blank"};
-export const formatType = (format: QuestionFormat): QuestionType => format === "mcq" || format === "assertion_reason" ? "mcq" : "short_answer";
 export type Slot = { id: string; type: QuestionType; marks: number; bloom: BloomLevel; topics: string[]; difficulty: Difficulty; source_quote: string; source_quote_id?:string; source_ids?:string[]; format?:QuestionFormat; skill?:Skill; style?:QuestionStyle; reason?: string; suggested_marks?: string };
 export const BLOOM_LEVELS: BloomLevel[] = ["remember", "understand", "apply", "analyze", "evaluate"];
 export const MAX_SLOTS = 20;

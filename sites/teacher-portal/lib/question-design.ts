@@ -6,14 +6,18 @@ export type QuestionFormat = (typeof FORMATS)[number];
 export type Skill = (typeof SKILLS)[number];
 export type QuestionStyle = (typeof STYLES)[number];
 
-export type QuestionDesign = { type: "mcq" | "short_answer"; format: QuestionFormat; skill?: Skill; style?: QuestionStyle };
+export type QuestionType = "mcq" | "short_answer";
+/** The format determines the answer structure used by validation and generation. */
+export function formatType(format: QuestionFormat): QuestionType {
+  return format === "mcq" || format === "assertion_reason" ? "mcq" : "short_answer";
+}
+export type QuestionDesign = { type: QuestionType; format: QuestionFormat; skill?: Skill; style?: QuestionStyle };
 
 export function parseDesign(value: Record<string, unknown>): QuestionDesign | null {
   if (value.type !== "mcq" && value.type !== "short_answer") return null;
   const format = value.format === undefined ? value.type : value.format;
   if (typeof format !== "string" || !FORMATS.includes(format as QuestionFormat)) return null;
-  const choice = format === "mcq" || format === "assertion_reason";
-  if ((value.type === "mcq") !== choice) return null;
+  if (value.type !== formatType(format as QuestionFormat)) return null;
   if (value.skill !== undefined && (typeof value.skill !== "string" || !SKILLS.includes(value.skill as Skill))) return null;
   if (value.style !== undefined && (typeof value.style !== "string" || !STYLES.includes(value.style as QuestionStyle))) return null;
   return {type:value.type, format:format as QuestionFormat,
