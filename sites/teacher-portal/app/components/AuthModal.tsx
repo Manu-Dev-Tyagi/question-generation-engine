@@ -38,8 +38,8 @@ export function AuthModal({ client, mode, onModeChange, onClose }: {
     if ((mode === "sign-up" || isPasswordOnly) && password !== confirmPassword) {
       setFailure("Passwords do not match."); return;
     }
-    if ((mode === "sign-up" || isPasswordOnly) && password.length < 12) {
-      setFailure("Choose a password with at least 12 characters."); return;
+    if ((mode === "sign-up" || isPasswordOnly) && password.length < 8) {
+      setFailure("Choose a password with at least 8 characters."); return;
     }
     setBusy(true);
     try {
@@ -78,6 +78,7 @@ export function AuthModal({ client, mode, onModeChange, onClose }: {
     <form onSubmit={submit}>
       {!isPasswordOnly && <label>Email address<input type="email" autoComplete="email" required value={email} onChange={event => setEmail(event.target.value)} disabled={busy} autoFocus /></label>}
       {mode !== "reset-password" && <label>Password<input type="password" autoComplete={mode === "sign-in" ? "current-password" : "new-password"} required value={password} onChange={event => setPassword(event.target.value)} disabled={busy} autoFocus={isPasswordOnly} /></label>}
+      {(mode === "sign-up" || isPasswordOnly) && <p className="auth-description">Use at least 8 characters.</p>}
       {(mode === "sign-up" || isPasswordOnly) && <label>Confirm password<input type="password" autoComplete="new-password" required value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} disabled={busy} /></label>}
       {failure && <p className="auth-error" role="alert">{failure}</p>}
       {message && <p className="auth-message" role="status">{message}</p>}
