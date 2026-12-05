@@ -27,7 +27,7 @@ export async function POST(request: Request): Promise<Response> {
     const valid=await verifyMcpBearer(request.headers.get("authorization"),config,async token=>{
       const {data,error}=await client.auth.getClaims(token);
       return error || !data?.claims ? null : data.claims;
-    });
+    }, reason => console.warn("MCP authentication rejected:", reason));
     if (!valid) return new Response("Unauthorized",{status:401,headers:{"WWW-Authenticate":`Bearer resource_metadata="${config.metadata}"`,"Cache-Control":"no-store"}});
   }
   const auth=await requestAuth(request);

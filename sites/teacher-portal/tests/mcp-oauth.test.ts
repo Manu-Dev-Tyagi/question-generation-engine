@@ -29,6 +29,17 @@ test("bearer verification fails closed without valid verified claims",async()=>{
  assert.equal(await verifyMcpBearer(null,config,async()=>signed),false);
 });
 
+test("authentication diagnostics contain only fixed rejection categories",async()=>{
+ const signed={...claims,exp:Math.floor(Date.now()/1000)+60};
+ const reasons:string[]=[];
+ const record=(reason:string)=>reasons.push(reason);
+ await verifyMcpBearer("Bearer abc.def.ghi",config,async()=>({...signed,aud:"authenticated"}),record);
+ await verifyMcpBearer("Bearer abc.def.ghi",config,async()=>({...signed,client_id:undefined}),record);
+ await verifyMcpBearer("Bearer abc.def.ghi",config,async()=>null,record);
+ await verifyMcpBearer(null,config,async()=>signed,record);
+ assert.deepEqual(reasons,["audience_mismatch","claims_rejected","verification_failed"]);
+});
+
 test("public MCP challenges unauthenticated requests and rejects other hosts and origins",async()=>{
   const {POST}=await import("../app/mcp/route");
   const saved={...process.env};

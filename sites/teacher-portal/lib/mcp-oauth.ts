@@ -23,10 +23,17 @@ export async function verifyMcpBearer(
   header: string | null,
   config: {resource:string;issuer:string},
   verify: (token: string) => Promise<Record<string,unknown> | null>,
+  onFailure?: (reason: "verification_failed" | "audience_mismatch" | "claims_rejected") => void,
 ): Promise<boolean> {
   const { bearerToken } = await import("./access-token");
   const token=bearerToken(header);
   if (!token) return false;
-  try { const claims=await verify(token); return !!claims && validMcpClaims(claims,config); }
-  catch { return false; }
+  try {
+    const claims=await verify(token);
+    if (!claims) { onFailure?.("verification_failed"); return false; }
+    if (validMcpClaims(claims,config)) return true;
+    const aud=claims.aud;
+    onFailure?.(aud !== config.resource && !(Array.isArray(aud) && aud.includes(config.resource)) ? "audience_mismatch" : "claims_rejected");
+    return false;
+  } catch { onFailure?.("verification_failed"); return false; }
 }
