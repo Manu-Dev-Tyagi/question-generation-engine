@@ -122,3 +122,9 @@ test('warns about shared source evidence without treating it as proof of repetit
   items.q2.evidence=[{source_id:'source-2',quote:'A crow shakes snow.'}];
   assert.deepEqual(questionOverlapHints(slots,items,'q2'),[]);
 });
+
+test('round-trips a private image reference and rejects an external image URL',()=>{
+ const draft=sample();draft.items.q1.image={path:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.png',alt:'A labeled circuit',caption:'Figure 1'};
+ assert.deepEqual(parsePortalDraft(JSON.stringify(draft)).items.q1.image,draft.items.q1.image);
+ draft.items.q1.image.path='https://example.test/figure.png';assert.throws(()=>parsePortalDraft(JSON.stringify(draft)),/invalid image reference/);
+});

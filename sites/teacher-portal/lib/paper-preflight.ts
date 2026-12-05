@@ -11,6 +11,7 @@ export function inspectPaperPreflight(source: string, sources: SourceDocument[],
     const item = items[slot.id]; const label = `Question ${index + 1}`;
     const add = (severity: PreflightIssue["severity"], message: string) => issues.push({severity, message:`${label}: ${message}`, questionId:slot.id});
     if (!item?.question.trim()) { add("blocker", "Question draft is missing."); continue; }
+    if (item.image) add("unchecked", "Check that the figure loads, is accurate, has permission for use and appears correctly in the student preview.");
     if (!item.answer.trim()) add("blocker", "Expected answer is missing.");
     if (!matchesFormat(slot.format ?? slot.type,item.question)) add("blocker", "Required format structure is missing.");
     const assigned = sources.filter(doc => !slot.source_ids || slot.source_ids.includes(doc.id));

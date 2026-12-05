@@ -1,12 +1,13 @@
 import { BLOOM_LEVELS, FORMATS, SKILLS, STYLES, MAX_SLOTS, formatType, matchesFormat, forbiddenMcqOption, weightsMatchSlots, type Slot } from "./blueprint";
 import { validateEvidenceAndMarks } from "./item-evidence";
 import { repairEmbeddedOptions } from "./embedded-options";
+import { validQuestionImage, type QuestionImage } from "./question-image";
 export type { Slot } from "./blueprint";
 export type SourceDocument = { id: string; text: string; title?: string; pdf_page?: number | null; printed_page?: string | null };
 export type Evidence = { topic: string; quote: string; source_id?: string };
 export type MarkingPoint = { criterion: string; marks: number | string };
 export type RepairMetadata = {kind:"quote_alias"; original_quote:string} | {kind:"embedded_options";original_question:string;original_answer:string};
-export type Item = { question: string; answer: string; quote: string; evidence?: Evidence[]; marking_points?: MarkingPoint[]; repair_metadata?:RepairMetadata; options?: string[]; version: number; teacher_approved?: boolean; approved_version?: number; reviewer?: string };
+export type Item = { image?: QuestionImage; question: string; answer: string; quote: string; evidence?: Evidence[]; marking_points?: MarkingPoint[]; repair_metadata?:RepairMetadata; options?: string[]; version: number; teacher_approved?: boolean; approved_version?: number; reviewer?: string };
 export type PortalDraft = { source: string; sources: SourceDocument[]; topic: string; subject:string; grade:string; board:string; syllabusOutcomes:string; slots: Slot[]; items: Record<string, Item>; targetMarks: number; sourcePage: {pdfPage:number|null; printedPage:string|null}|null };
 const object = (value: unknown): Record<string, unknown> | null => value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
 const fail = (message: string): never => { throw new Error(message); };
@@ -112,6 +113,7 @@ export function parsePortalDraft(text: string): PortalDraft {
     if (slot.type === "mcq" && (!Array.isArray(item.options) || item.options.length !== 4 || !item.options.every(v => typeof v === "string"))) return fail(`Question ${id} needs four options.`);
     if (slot.type === "short_answer" && item.options !== undefined) return fail(`Question ${id} has unexpected options.`);
     const clean: Item = {question:item.question,answer:item.answer,quote:item.quote,version:item.version as number};
+    if (item.image !== undefined) { if (!validQuestionImage(item.image)) return fail(`Question ${id} has an invalid image reference.`); clean.image = item.image; }
     const assignedSources = slot.source_ids ? sources.filter(entry=>slot.source_ids!.includes(entry.id)) : sources;
     if (slot.type === "mcq") clean.options = item.options as string[];
     if (item.evidence !== undefined) {

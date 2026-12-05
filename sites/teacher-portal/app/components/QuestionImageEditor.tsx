@@ -1,0 +1,36 @@
+"use client";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useAuth } from "./AuthProvider";
+import { QuestionImage } from "./QuestionImage";
+import { IMAGE_BUCKET, MAX_IMAGE_BYTES, MAX_IMAGE_PIXELS, type QuestionImage as ImageReference } from "../../lib/question-image";
+
+type Props = { image?: ImageReference; disabled: boolean; onChange: (image: ImageReference | undefined) => void };
+export function QuestionImageEditor({ image, disabled, onChange }: Props) {
+  const {client,session}=useAuth();
+  const currentUserId=useRef(session?.user.id);
+  useEffect(()=>{currentUserId.current=session?.user.id;},[session?.user.id]);
+  const [alt,setAlt]=useState(image?.alt ?? ""); const [caption,setCaption]=useState(image?.caption ?? ""); const [working,setWorking]=useState(false); const [message,setMessage]=useState("");
+  async function upload(event: ChangeEvent<HTMLInputElement>) {
+    const file=event.target.files?.[0];event.target.value="";if(!file)return;
+    if(!client || !session){setMessage("Sign in to attach an image.");return;}
+    if(!alt.trim()){setMessage("Enter a description before choosing an image.");return;}
+    if(!["image/png","image/jpeg","image/webp"].includes(file.type) || file.size>MAX_IMAGE_BYTES){setMessage("Choose a PNG, JPEG or WebP image under 5 MB.");return;}
+    setWorking(true);setMessage("");
+    try {
+      // Decode and re-encode via canvas to remove metadata and active content.
+      const bitmap=await createImageBitmap(file);
+      if(!bitmap.width || !bitmap.height || bitmap.width*bitmap.height>MAX_IMAGE_PIXELS){bitmap.close();throw new Error("Image must be no larger than 12 megapixels.");}
+      const canvas=document.createElement("canvas");canvas.width=bitmap.width;canvas.height=bitmap.height;
+      const context=canvas.getContext("2d");if(!context){bitmap.close();throw new Error("Could not process the image.");}
+      context.drawImage(bitmap,0,0);bitmap.close();
+      const blob=await new Promise<Blob | null>(resolve=>canvas.toBlob(resolve,"image/png"));
+      if(!blob || blob.size>MAX_IMAGE_BYTES)throw new Error("Processed image exceeds 5 MB. Choose a smaller image.");
+      const path=`${session.user.id}/${crypto.randomUUID()}.png`;
+      const {error}=await client.storage.from(IMAGE_BUCKET).upload(path,blob,{contentType:"image/png",upsert:false});
+      if(error)throw new Error("Could not upload to private image storage. Check storage setup and try again.");
+      if(currentUserId.current!==session.user.id)throw new Error("Account changed during upload. Sign in again before attaching this image.");
+      onChange({path,alt:alt.trim(),caption:caption.trim()});setAlt("");setCaption("");setMessage("Image attached. Check that it is correct and you have permission to use it.");
+    } catch(error){setMessage(error instanceof Error?error.message:"Could not process the image.");} finally {setWorking(false);}
+  }
+  return <section className="image-editor"><h3>Question image</h3><p className="review-info">Attach a figure you have permission to use. Images are private to your account. Review labels and accuracy before use. AI generation currently uses the text sources and does not inspect this image.</p>{image ? <><QuestionImage image={image}/><label className="field-label">IMAGE DESCRIPTION <span>REQUIRED FOR ACCESSIBILITY</span><input value={alt} maxLength={500} onChange={event=>setAlt(event.target.value)} disabled={disabled||working}/></label><label className="field-label">CAPTION <span>OPTIONAL</span><input value={caption} maxLength={500} onChange={event=>setCaption(event.target.value)} disabled={disabled||working}/></label><div className="editor-actions"><button type="button" className="outline" disabled={disabled||working||!alt.trim()||(alt.trim()===image.alt&&caption.trim()===image.caption)} onClick={()=>{onChange({...image,alt:alt.trim(),caption:caption.trim()});setMessage("Image description updated; review this question again.");}}>Save image details</button><button type="button" className="outline" disabled={disabled||working} onClick={()=>{onChange(undefined);setMessage("Image removed from this question; the stored file is retained.");}}>Remove image</button></div></> : <><label className="field-label">IMAGE DESCRIPTION <span>REQUIRED FOR ACCESSIBILITY</span><input value={alt} maxLength={500} onChange={event=>setAlt(event.target.value)} disabled={disabled||working} placeholder="For example, a circuit with a battery and two resistors"/></label><label className="field-label">CAPTION <span>OPTIONAL</span><input value={caption} maxLength={500} onChange={event=>setCaption(event.target.value)} disabled={disabled||working}/></label><label className={`outline upload ${disabled||working?"disabled":""}`}>{working?"Uploading…":"Choose image"}<input aria-label="Choose question image" type="file" accept="image/png,image/jpeg,image/webp" disabled={disabled||working} onChange={upload}/></label></>}{message && <p role="status" className="review-info">{message}</p>}</section>;
+}
