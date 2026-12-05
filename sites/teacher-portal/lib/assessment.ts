@@ -1,4 +1,5 @@
 import { parsePortalDraft, type Item, type PortalDraft } from "./draft";
+import { forbiddenMcqOption } from "./blueprint";
 
 export type QualityFinding = { slot_id: string; concept: Verdict; bloom: Verdict; marks: Verdict };
 export type Verdict = { verdict: "fits" | "concern" | "uncertain"; reason: string };
@@ -17,7 +18,7 @@ export function preparePaper(input: unknown): PortalDraft {
     if (!item || !item.question.trim() || !item.answer.trim() || !item.quote.trim() || !draft.source.includes(item.quote)) throw new Error("Complete all questions and check their source evidence first.");
     if (slot.type === "mcq") {
       const options = item.options || [];
-      if (options.length !== 4 || options.some(o => !o.trim()) || new Set(options.map(o => o.trim().toLocaleLowerCase())).size !== 4 || !options.includes(item.answer)) throw new Error("Check each multiple-choice answer and its four distinct options first.");
+      if (options.length !== 4 || options.some(o => !o.trim() || forbiddenMcqOption(o)) || new Set(options.map(o => o.trim().toLocaleLowerCase())).size !== 4 || !options.includes(item.answer)) throw new Error("Check each multiple-choice answer and its four distinct options first.");
     }
   }
   return draft;
