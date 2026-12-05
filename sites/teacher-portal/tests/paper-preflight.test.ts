@@ -1,0 +1,11 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { inspectPaperPreflight } from "../lib/paper-preflight";
+import type { Slot } from "../lib/blueprint";
+import type { Item } from "../lib/draft";
+const source="Plants use light.";
+const slot:Slot={id:"q1",type:"mcq",format:"mcq",marks:1,bloom:"remember",difficulty:"easy",topics:["plants"],source_quote:source};
+const item:Item={question:"What do plants use?",answer:"Light",options:["Light","Wind","Sound","Metal"],quote:source,evidence:[{topic:"plants",quote:source,source_id:"source-1"}],marking_points:[{criterion:"Select light",marks:1}],version:1};
+test("missing drafts and totals are blockers, not silently approved",()=>{const issues=inspectPaperPreflight(source,[{id:"source-1",text:source}],[slot],{},2);assert.ok(issues.some(i=>i.severity==="blocker"&&i.message.includes("marks")));assert.ok(issues.some(i=>i.questionId==="q1"&&i.message.includes("missing")));});
+test("review is version specific and final paper remains unchecked",()=>{const issues=inspectPaperPreflight(source,[{id:"source-1",text:source}],[slot],{q1:{...item,teacher_approved:true,approved_version:0,reviewer:"Teacher"}},1);assert.ok(issues.some(i=>i.questionId==="q1"&&i.severity==="unchecked"));assert.ok(issues.some(i=>i.message.includes("Whole-paper")));});
+test("rejects invalid evidence and multiple choice answers",()=>{const bad={...item,answer:"Unknown",evidence:[{topic:"plants",quote:"fabricated",source_id:"source-1"}]};const issues=inspectPaperPreflight(source,[{id:"source-1",text:source}],[slot],{q1:bad},1);assert.equal(issues.filter(i=>i.severity==="blocker").length,2);});

@@ -7,7 +7,7 @@ export type Evidence = { topic: string; quote: string; source_id?: string };
 export type MarkingPoint = { criterion: string; marks: number | string };
 export type RepairMetadata = {kind:"quote_alias"; original_quote:string} | {kind:"embedded_options";original_question:string;original_answer:string};
 export type Item = { question: string; answer: string; quote: string; evidence?: Evidence[]; marking_points?: MarkingPoint[]; repair_metadata?:RepairMetadata; options?: string[]; version: number; teacher_approved?: boolean; approved_version?: number; reviewer?: string };
-export type PortalDraft = { source: string; sources: SourceDocument[]; topic: string; subject:string; grade:string; board:string; slots: Slot[]; items: Record<string, Item>; targetMarks: number; sourcePage: {pdfPage:number|null; printedPage:string|null}|null };
+export type PortalDraft = { source: string; sources: SourceDocument[]; topic: string; subject:string; grade:string; board:string; syllabusOutcomes:string; slots: Slot[]; items: Record<string, Item>; targetMarks: number; sourcePage: {pdfPage:number|null; printedPage:string|null}|null };
 const object = (value: unknown): Record<string, unknown> | null => value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
 const fail = (message: string): never => { throw new Error(message); };
 
@@ -145,5 +145,5 @@ export function parsePortalDraft(text: string): PortalDraft {
   const sourcePage = pdfPage != null || printedPage != null ? {pdfPage:(pdfPage as number | null) ?? null, printedPage:(printedPage as string | null) ?? null} : null;
   const metadata = object(root.metadata);
   const context = (key:string) => typeof metadata?.[key] === "string" && (metadata[key] as string).length <= 100 ? metadata[key] as string : "";
-  return {source:source.text,sources,sourcePage,topic:typeof metadata?.topic === "string" && metadata.topic.length <= 200 ? metadata.topic : "Untitled topic",subject:context("subject"),grade:context("grade"),board:context("board"),slots,items,targetMarks};
+  return {source:source.text,sources,sourcePage,topic:typeof metadata?.topic === "string" && metadata.topic.length <= 200 ? metadata.topic : "Untitled topic",subject:context("subject"),grade:context("grade"),board:context("board"),syllabusOutcomes:typeof metadata?.syllabusOutcomes === "string" && metadata.syllabusOutcomes.length <= 20000 ? metadata.syllabusOutcomes : "",slots,items,targetMarks};
 }
