@@ -17,10 +17,12 @@ export function QuestionEvidenceEditor({ item, slot, sources, disabled, onChange
     onChange({ marking_points: next });
   }
   return <section aria-label="Source evidence and marking scheme">
-    <h3>Evidence by topic</h3>
-    <p className="review-disclaimer">Each excerpt must be copied exactly from its named source. A matching citation does not prove it supports the topic or every claim in the question and answer; check each one.</p>
     {item.repair_metadata?.kind === "quote_alias" && <div className="warning" role="status"><b>Evidence excerpt adjusted</b><p>The AI supplied a different primary excerpt from the same source. The first topic excerpt is now used as the primary quote; check both before approval.</p><p>Original AI excerpt: “{item.repair_metadata.original_quote}”</p></div>}
     {item.repair_metadata?.kind === "embedded_options" && <div className="warning" role="status"><b>Options separated for review</b><p>The AI put labelled choices in the question. They were separated without changing their wording; verify the choices and answer before approval.</p><details><summary>Show original AI draft</summary><p style={{whiteSpace:"pre-wrap"}}>{item.repair_metadata.original_question}</p><p>Original answer: {item.repair_metadata.original_answer}</p></details></div>}
+    <details className="evidence-details">
+    <summary><span>Source evidence &amp; marking scheme</span><small>Review before approving</small></summary>
+    <h3>Evidence by topic</h3>
+    <p className="review-disclaimer">Each excerpt must be copied exactly from its named source. A matching citation does not prove it supports the topic or every claim in the question and answer; check each one.</p>
     {evidence === undefined
       ? <><label className="field-label">SOURCE EVIDENCE<textarea rows={2} value={item.quote} disabled={disabled} onChange={event=>onChange({quote:event.target.value})}/></label>
         <button className="outline" type="button" disabled={disabled || !topics.length} onClick={()=>setEvidence([{topic:topics[0],source_id:sources[0]?.id,quote:item.quote}])}>Add topic evidence</button></>
@@ -47,5 +49,6 @@ export function QuestionEvidenceEditor({ item, slot, sources, disabled, onChange
         <button className="outline" type="button" disabled={disabled} onClick={()=>setPoints(points.filter((_,i)=>i!==index))}>Remove point</button>
       </div>)}
       <button className="outline" type="button" disabled={disabled || points.length >= 50} onClick={()=>setPoints([...points,{criterion:"",marks:""}])}>Add point</button></>}
+    </details>
   </section>;
 }
