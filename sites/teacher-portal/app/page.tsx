@@ -223,6 +223,29 @@ export default function Home() {
     setItems(previous=>({...previous,[slot.id]:{question:"",answer:"",quote:slot.source_quote,...(slot.type==="mcq"?{options:["","","",""]}:{}),version:1}}));
     setActive(slot.id); setPhase("draft");
   }
+  async function readGeneration(response: Response, onProgress: (message: string) => void) {
+    if (!response.body || !response.headers.get("content-type")?.includes("application/x-ndjson")) {
+      return { status: response.status, body: await response.json() as Record<string, unknown> };
+    }
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        buffer += decoder.decode(value, { stream: !done });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+        for (const line of lines) {
+          if (!line) continue;
+          const event = JSON.parse(line) as { type: string; message?: string; status?: number; body?: Record<string, unknown> };
+          if (event.type === "progress" && event.message) onProgress(event.message);
+          if (event.type === "result" && event.status && event.body) return { status: event.status, body: event.body };
+        }
+        if (done) throw new Error("The generation stream ended before the question was ready. Please retry.");
+      }
+    } finally { reader.releaseLock(); }
+  }
   async function generate(slot:Slot, instruction = "") {
     if (errors.length) { setNotice(errors.join(" ")); return; }
     if (!signedIn || !modelAvailable) { setNotice("Sign in and check AI availability before generating."); return; }
@@ -230,14 +253,14 @@ export default function Home() {
     try {
       const current = items[slot.id];
       const previous = current ? {question:current.question,answer:current.answer,quote:current.quote,...(current.evidence ? {evidence:current.evidence} : {}),...(current.marking_points ? {marking_points:current.marking_points} : {}),...(current.options ? {options:current.options} : {})} : null;
-      const response = await fetch("/api/generate",{method:"POST",headers:await authHeaders(),signal:AbortSignal.timeout(130000),body:JSON.stringify({source,...sourcePayload(slot),subject,grade,board,topics:slot.topics,type:slot.type,format:slot.format ?? slot.type,skill:slot.skill ?? (slot.type==="mcq"?"recall":"explain"),style:slot.style ?? "direct",bloom:slot.bloom,difficulty:slot.difficulty,marks:slot.marks,existing_questions:existingQuestions(slot.id,items),...(instruction.trim() ? {feedback:instruction.trim()} : {}),...(previous ? {previous_item:previous} : {})})});
-      const result = await response.json() as Record<string, unknown>;
-      if (!response.ok) throw new Error(typeof result.error === "string" ? result.error : "AI could not generate this question.");
+      const response = await fetch("/api/generate",{method:"POST",headers:{...await authHeaders(),Accept:"application/x-ndjson"},signal:AbortSignal.timeout(130000),body:JSON.stringify({source,...sourcePayload(slot),subject,grade,board,topics:slot.topics,type:slot.type,format:slot.format ?? slot.type,skill:slot.skill ?? (slot.type==="mcq"?"recall":"explain"),style:slot.style ?? "direct",bloom:slot.bloom,difficulty:slot.difficulty,marks:slot.marks,existing_questions:existingQuestions(slot.id,items),...(instruction.trim() ? {feedback:instruction.trim()} : {}),...(previous ? {previous_item:previous} : {})})});
+      const { body: result, status } = await readGeneration(response, setGenerationProgress);
+      if (status >= 400) throw new Error(typeof result.error === "string" ? result.error : "AI could not generate this question.");
       const candidate = cleanGeneratedItem(result,source,slot,(items[slot.id]?.version || 0)+1,extraSources);
       setItems(previousItems=>({...previousItems,[slot.id]:candidate}));
       setActive(slot.id); setPhase("draft"); setFeedback("");setAdvisory([]);
     } catch(error) { setNotice(error instanceof Error ? error.message : "Generation failed."); }
-    finally { setBusy(false); }
+    finally { setBusy(false); setGenerationProgress(""); }
   }
   async function suggestWithLocalAi() {
     if (!signedIn || !modelAvailable) {setNotice("Sign in and check AI availability before requesting suggestions.");return;}
@@ -280,10 +303,10 @@ export default function Home() {
     for (const [index, slot] of missing.entries()) {
       setGenerationProgress(`Generating ${index + 1} of ${missing.length} missing questions`);
       try {
-        const response = await fetch("/api/generate",{method:"POST",headers:await authHeaders(),signal:AbortSignal.timeout(130000),body:JSON.stringify({source,...sourcePayload(slot),subject,grade,board,topics:slot.topics,type:slot.type,format:slot.format ?? slot.type,skill:slot.skill ?? (slot.type==="mcq"?"recall":"explain"),style:slot.style ?? "direct",bloom:slot.bloom,difficulty:slot.difficulty,marks:slot.marks,existing_questions:existingQuestions(slot.id,{...items,...additions})})});
-        const result = await response.json() as Record<string,unknown>;
-        if (response.status===429) { failed.push(typeof result.error === "string" ? result.error : "Rate limit reached; retry remaining questions later."); break; }
-        if (!response.ok) throw new Error(typeof result.error === "string" ? result.error : "Generation failed");
+        const response = await fetch("/api/generate",{method:"POST",headers:{...await authHeaders(),Accept:"application/x-ndjson"},signal:AbortSignal.timeout(130000),body:JSON.stringify({source,...sourcePayload(slot),subject,grade,board,topics:slot.topics,type:slot.type,format:slot.format ?? slot.type,skill:slot.skill ?? (slot.type==="mcq"?"recall":"explain"),style:slot.style ?? "direct",bloom:slot.bloom,difficulty:slot.difficulty,marks:slot.marks,existing_questions:existingQuestions(slot.id,{...items,...additions})})});
+        const { body: result, status } = await readGeneration(response, message => setGenerationProgress(`Question ${index + 1} of ${missing.length}: ${message}`));
+        if (status===429) { failed.push(typeof result.error === "string" ? result.error : "Rate limit reached; retry remaining questions later."); break; }
+        if (status >= 400) throw new Error(typeof result.error === "string" ? result.error : "Generation failed");
         additions[slot.id] = cleanGeneratedItem(result,source,slot,1,extraSources);
         setItems(previous=>({...previous,[slot.id]:additions[slot.id]}));
       } catch (error) { failed.push(`${slot.id}: ${error instanceof Error ? error.message : "generation failed"}`); }

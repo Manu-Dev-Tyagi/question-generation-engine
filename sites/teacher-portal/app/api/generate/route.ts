@@ -9,7 +9,7 @@ import { parseSourceDocuments, rankSourceDocuments, selectSourceDocuments } from
 import { duplicatesExistingQuestion } from "../../../lib/duplicate-question";
 import { repairEmbeddedOptions, type EmbeddedOptionsRepair } from "../../../lib/embedded-options";
 
-export async function POST(request: Request) {
+async function generateQuestion(request: Request) {
   const origin = request.headers.get("origin");
   if (!origin || origin !== new URL(request.url).origin) return Response.json({ error: "Invalid request origin." }, { status: 403 });
   const failure = authFailure(await requestAuth(request));
@@ -72,5 +72,33 @@ export async function POST(request: Request) {
       if (!Array.isArray(options) || options.length !== 4 || options.some(x => typeof x !== "string" || !x.trim() || forbiddenMcqOption(x)) || new Set(options.map(x => x.trim().toLocaleLowerCase())).size !== 4 || !options.includes(item.answer)) return Response.json({error:"The AI draft did not provide four valid options and a matching answer. Please retry."},{status:502});
     }
     return Response.json({ question: item.question, answer: item.answer, quote: item.quote, evidence:item.evidence, marking_points:item.marking_points, ...(repair_metadata ? {repair_metadata} : {}), ...(design.type === "mcq" ? { options: item.options } : {}) });
-  } catch { return Response.json({ error: "The model returned an invalid or incomplete question. Try again." }, { status: 502 }); }
+  } catch (error) {
+    const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
+    console.warn("Question generation failed", { category: timedOut ? "timeout" : "provider_or_validation" });
+    return Response.json({ error: timedOut ? "The AI took too long to respond. Completed questions are kept; retry this question." : "The model could not produce a complete, valid question. Please retry." }, { status: timedOut ? 504 : 502 });
+  }
+}
+
+/** Stream progress while keeping unvalidated model output out of the teacher's draft. */
+export async function POST(request: Request) {
+  if (request.headers.get("accept") !== "application/x-ndjson") return generateQuestion(request);
+  const encoder = new TextEncoder();
+  let timer: ReturnType<typeof setInterval> | undefined;
+  let closed = false;
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      const send = (event: unknown) => { if (!closed) controller.enqueue(encoder.encode(JSON.stringify(event) + "\n")); };
+      send({ type: "progress", message: "Preparing your question" });
+      timer = setInterval(() => send({ type: "progress", message: "The AI is drafting and checking this question" }), 5000);
+      void generateQuestion(request).then(async response => {
+        const body = await response.json();
+        send({ type: "result", status: response.status, body });
+      }).catch(() => send({ type: "result", status: 500, body: { error: "Generation failed. Please retry." } })).finally(() => {
+        if (timer) clearInterval(timer);
+        if (!closed) { closed = true; controller.close(); }
+      });
+    },
+    cancel() { closed = true; if (timer) clearInterval(timer); },
+  });
+  return new Response(stream, { headers: { "Content-Type": "application/x-ndjson", "Cache-Control": "no-store, no-transform", "X-Content-Type-Options": "nosniff" } });
 }
