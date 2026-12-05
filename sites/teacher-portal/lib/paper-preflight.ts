@@ -14,6 +14,7 @@ export function inspectPaperPreflight(source: string, sources: SourceDocument[],
     if (!item.answer.trim()) add("blocker", "Expected answer is missing.");
     if (!matchesFormat(slot.format ?? slot.type,item.question)) add("blocker", "Required format structure is missing.");
     const assigned = sources.filter(doc => !slot.source_ids || slot.source_ids.includes(doc.id));
+    if (!item.quote?.trim() || !assigned.some(doc => doc.text.includes(item.quote))) add("blocker", "An exact source excerpt is required.");
     if (!item.evidence || !item.marking_points) add("unchecked", "Structured evidence and marking points have not been checked.");
     else if (validateEvidenceAndMarks(item as unknown as Record<string,unknown>,assigned,slot.topics,slot.marks).length) add("blocker", "Check source evidence and marking totals.");
     if (slot.type === "mcq") {
