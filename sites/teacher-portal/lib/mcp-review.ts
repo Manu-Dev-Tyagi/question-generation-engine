@@ -1,6 +1,6 @@
 import { parsePortalDraft } from "./draft";
 import { validateBlueprint } from "./blueprint";
-import { inspectPaperPreflight, type PreflightIssue } from "./paper-preflight";
+import { figureStatus, inspectPaperPreflight, type PreflightIssue } from "./paper-preflight";
 
 export type McpPaperReview = {
   status: "needs_attention" | "review_required";
@@ -8,6 +8,7 @@ export type McpPaperReview = {
   totalMarks: number;
   questionCount: number;
   draftedCount: number;
+  figures: {questionId:string;status:"attached" | "missing" | "student_draws" | "none_detected"}[];
 };
 
 /** Parses the same export accepted by the portal; never treats the output as approval. */
@@ -22,5 +23,6 @@ export function reviewPaperDraft(draftJson: string, mode: "plan" | "paper"): Mcp
     status: findings.some(finding => finding.severity === "blocker") ? "needs_attention" : "review_required",
     findings, totalMarks:draft.targetMarks, questionCount:draft.slots.length,
     draftedCount:draft.slots.filter(slot => !!draft.items[slot.id]?.question.trim()).length,
+    figures:draft.slots.filter(slot=>!!draft.items[slot.id]?.question.trim()).map(slot=>({questionId:slot.id,status:figureStatus(draft.items[slot.id])})),
   };
 }

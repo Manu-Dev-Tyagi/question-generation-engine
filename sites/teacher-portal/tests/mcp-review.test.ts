@@ -6,6 +6,7 @@ import { reviewPaperDraft } from "../lib/mcp-review";
 import { POST } from "../app/mcp/route";
 import { buildMcpDraft } from "../lib/mcp-plan";
 import { parsePortalDraft } from "../lib/draft";
+import { figureStatus } from "../lib/paper-preflight";
 
 const draft = JSON.stringify({plan:{total_marks:"1",bloom_weights:{remember:"1",understand:"0",apply:"0",analyze:"0",evaluate:"0"},sources:[{id:"source-1",text:"Plants use light."}],slots:[{id:"q1",source_id:"source-1",type:"mcq",marks:"1",bloom:"remember",topics:["plants"],source_quote:"Plants use light."}]},items:{}});
 
@@ -20,6 +21,16 @@ test("paper plan builds an importable draft and checks the requested total",()=>
   assert.deepEqual(parsed.slots.map(slot=>slot.id),["q1","q2"]);
   assert.deepEqual(parsed.items,{});
   assert.throws(()=>buildMcpDraft({...input,total_marks:4}),/total 3; expected 4/);
+});
+
+test("source provenance and figure status remain explicit in a review",()=>{
+  const plan=buildMcpDraft({title:"Science",subject:"Science",grade:"10",total_marks:1,sources:[{title:"Notes",text:"Plants use light.",provenance:"ai_generated"}],questions:[{topics:["Plants"],format:"short_answer",marks:1,bloom:"remember",difficulty:"easy"}]});
+  assert.equal(parsePortalDraft(JSON.stringify(plan)).sources[0].provenance,"ai_generated");
+  assert.ok(reviewPaperDraft(JSON.stringify(plan),"paper").findings.some(f=>f.message.includes("AI-generated")));
+  const item={question:"Draw a ray diagram.",answer:"A ray diagram",quote:"Plants use light.",version:1};
+  assert.equal(figureStatus(item),"student_draws");
+  assert.equal(figureStatus({...item,question:"Explain the following diagram."}),"missing");
+  assert.equal(figureStatus({...item,question:"Explain the concept."}),"none_detected");
 });
 
 test("review reuses preflight and does not treat a draft as approved",()=>{
@@ -122,6 +133,7 @@ test("MCP creates an importable plan and generates only the requested slot",asyn
    assert.equal(question.question,"What do plants use?");
    assert.equal(question.version,1);
    assert.equal(question.teacher_approved,undefined);
+   assert.equal(parsePortalDraft(updated.draft_json).slots[0].source_quote,"Plants use light.");
 });
 
 test("saved-question generation persists each result and rejects stale revisions",async()=>{

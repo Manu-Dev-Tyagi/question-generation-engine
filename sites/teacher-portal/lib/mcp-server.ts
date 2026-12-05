@@ -14,6 +14,7 @@ const output = {
   status: z.enum(["needs_attention", "review_required"]),
   findings: z.array(z.object({severity:z.enum(["blocker","warning","unchecked"]),message:z.string(),questionId:z.string().optional()})),
   totalMarks:z.number(), questionCount:z.number(), draftedCount:z.number(),
+  figures:z.array(z.object({questionId:z.string(),status:z.enum(["attached","missing","student_draws","none_detected"])})),
 };
 
 export function withoutModelApprovals(draftJson:string):unknown {
@@ -74,7 +75,7 @@ export function createQuestionStudioMcpServer(authorization?: string | null, gen
     const planSchema={
         title:z.string().min(1).max(200),subject:z.string().min(1).max(100),grade:z.string().min(1).max(100),board:z.string().max(100).optional(),
         total_marks:z.number().int().positive(),
-        sources:z.array(z.object({title:z.string().max(200),text:z.string().min(1).max(20000)})).min(1).max(10),
+        sources:z.array(z.object({title:z.string().max(200),text:z.string().min(1).max(20000),provenance:z.enum(["teacher_provided","ai_generated","unknown"]).optional().describe("Who supplied the text; never label AI-generated notes as teacher-provided textbook excerpts.")})).min(1).max(10),
         questions:z.array(z.object({topics:z.array(z.string().min(1).max(200)).min(1).max(5),format:z.enum(FORMATS),marks:z.number().int().min(1).max(10),bloom:z.enum(["remember","understand","apply","analyze","evaluate"]),difficulty:z.enum(["easy","medium","hard"])})).min(1).max(20),
     };
     server.registerTool("create_paper_plan", {
@@ -98,7 +99,7 @@ export function createQuestionStudioMcpServer(authorization?: string | null, gen
       catch(error) {return {isError:true,content:[{type:"text" as const,text:error instanceof Error ? error.message : "Invalid paper plan."}]};}
     });
     async function generateDraftQuestion(draft_json:string, question_id:string) {
-        const clean=withoutModelApprovals(draft_json) as {items:Record<string,unknown>};
+        const clean=withoutModelApprovals(draft_json) as {items:Record<string,unknown>;plan:{slots:Array<{id:string;source_quote?:string;source_quote_id?:string}>}};
         const draft=parsePortalDraft(JSON.stringify(clean));
         const slot=draft.slots.find(item=>item.id===question_id);
         if (!slot) throw new Error(`Question slot ${question_id} was not found.`);
@@ -114,6 +115,13 @@ export function createQuestionStudioMcpServer(authorization?: string | null, gen
         const value=await response.json() as Record<string,unknown>;
         if (!response.ok) throw new Error(typeof value.error === "string" ? value.error : "Generation failed. Existing draft is unchanged.");
         clean.items[question_id]={...value,version:(draft.items[question_id]?.version ?? 0)+1};
+        const first=Array.isArray(value.evidence) ? value.evidence[0] as {quote?:unknown;source_id?:unknown} : undefined;
+        const evidenceSource=typeof first?.source_id === "string" ? first.source_id : "source-1";
+        const quote=typeof first?.quote === "string" ? first.quote : value.quote;
+        const rawSlot=clean.plan.slots.find(entry=>entry.id===question_id);
+        if (rawSlot && typeof quote === "string" && draft.sources.some(doc=>doc.id===evidenceSource && doc.text.includes(quote))) {
+          rawSlot.source_quote=quote;rawSlot.source_quote_id=evidenceSource;
+        }
         parsePortalDraft(JSON.stringify(clean));
         return clean;
     }

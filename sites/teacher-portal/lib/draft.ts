@@ -3,7 +3,7 @@ import { validateEvidenceAndMarks } from "./item-evidence";
 import { repairEmbeddedOptions } from "./embedded-options";
 import { validQuestionImage, type QuestionImage } from "./question-image";
 export type { Slot } from "./blueprint";
-export type SourceDocument = { id: string; text: string; title?: string; pdf_page?: number | null; printed_page?: string | null };
+export type SourceDocument = { id: string; text: string; title?: string; provenance?: "teacher_provided" | "ai_generated" | "unknown"; pdf_page?: number | null; printed_page?: string | null };
 export type Evidence = { topic: string; quote: string; source_id?: string };
 export type MarkingPoint = { criterion: string; marks: number | string };
 export type RepairMetadata = {kind:"quote_alias"; original_quote:string} | {kind:"embedded_options";original_question:string;original_answer:string};
@@ -74,10 +74,11 @@ export function parsePortalDraft(text: string): PortalDraft {
     if (!entry || typeof entry.id !== "string" || !/^[A-Za-z0-9_-]{1,50}$/.test(entry.id) || sourceIds.has(entry.id) ||
       typeof entry.text !== "string" || !entry.text.trim() || entry.text.length > 20000 ||
       (entry.title !== undefined && (typeof entry.title !== "string" || entry.title.length > 200)) ||
+      (entry.provenance !== undefined && !["teacher_provided","ai_generated","unknown"].includes(String(entry.provenance))) ||
       (entry.pdf_page != null && (!Number.isSafeInteger(entry.pdf_page) || (entry.pdf_page as number) < 1)) ||
       (entry.printed_page != null && (typeof entry.printed_page !== "string" || entry.printed_page.length > 100))) return fail("The draft has an invalid source document.");
     sourceIds.add(entry.id);
-    return {id:entry.id,text:entry.text,...(typeof entry.title === "string" ? {title:entry.title} : {}),...(entry.pdf_page != null ? {pdf_page:entry.pdf_page as number} : {}),...(typeof entry.printed_page === "string" ? {printed_page:entry.printed_page} : {})};
+    return {id:entry.id,text:entry.text,...(typeof entry.title === "string" ? {title:entry.title} : {}),...(entry.provenance !== undefined ? {provenance:entry.provenance as SourceDocument["provenance"]} : {}),...(entry.pdf_page != null ? {pdf_page:entry.pdf_page as number} : {}),...(typeof entry.printed_page === "string" ? {printed_page:entry.printed_page} : {})};
   });
   if (sources.reduce((sum,entry)=>sum+entry.text.length,0) > 20000) return fail("The combined source documents are too long.");
   const targetMarks = typeof plan.total_marks === "boolean" || plan.total_marks === "" ? NaN : Number(plan.total_marks);

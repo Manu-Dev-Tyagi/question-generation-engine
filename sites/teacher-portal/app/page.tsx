@@ -26,8 +26,9 @@ import { useAuth } from "./components/AuthProvider";
 const initialSource = "Green plants make carbohydrates from carbon dioxide and water through photosynthesis, using sunlight and chlorophyll. Chlorophyll absorbs light energy. Carbon dioxide enters leaves through pores called stomata. Stomata can close to reduce water loss. Roots take up water from the soil.";
 const slotSchema = z.object({id:z.string().min(1).max(50),type:z.enum(["mcq","short_answer"]),marks:z.number().finite(),bloom:z.enum(["remember","understand","apply","analyze","evaluate"]),difficulty:z.enum(["easy","medium","hard"]),format:z.enum(FORMATS).optional(),skill:z.enum(SKILLS).optional(),style:z.enum(STYLES).optional(),topics:z.array(z.string().max(200)).max(5),source_quote:z.string().max(1500),source_quote_id:z.string().max(50).optional(),source_ids:z.array(z.string().max(50)).min(1).max(10).optional(),reason:z.string().max(500).optional(),suggested_marks:z.string().max(20).optional()});
 const itemSchema = z.object({image:z.object({path:z.string().regex(/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.png$/i),alt:z.string().trim().min(1).max(500),caption:z.string().max(500)}).optional(),question:z.string().max(20000),answer:z.string().max(20000),quote:z.string().max(20000),evidence:z.array(z.object({topic:z.string().max(200),quote:z.string().max(1500),source_id:z.string().max(80).optional()})).max(20).optional(),marking_points:z.array(z.object({criterion:z.string().max(1000),marks:z.union([z.string().max(30),z.number().finite()])})).max(50).optional(),repair_metadata:z.discriminatedUnion("kind",[z.object({kind:z.literal("quote_alias"),original_quote:z.string().min(1).max(1500)}),z.object({kind:z.literal("embedded_options"),original_question:z.string().min(1).max(20000),original_answer:z.string().min(1).max(20000)})]).optional(),options:z.array(z.string().max(20000)).max(4).optional(),version:z.number().int().positive(),teacher_approved:z.boolean().optional(),approved_version:z.number().int().positive().optional(),reviewer:z.string().max(200).optional()});
-const extraSourceSchema = z.object({id:z.string().regex(/^[A-Za-z0-9_-]{1,50}$/),text:z.string().max(20000),title:z.string().max(200).optional(),pdf_page:z.number().int().positive().nullable().optional(),printed_page:z.string().max(100).nullable().optional()});
-const savedSchema = z.object({source:z.string().max(20000),extraSources:z.array(extraSourceSchema).max(9).optional(),topic:z.string().max(200),subject:z.string().max(100).optional(),grade:z.string().max(100).optional(),board:z.string().max(100).optional(),syllabusOutcomes:z.string().max(20000).optional(),mcqCount:z.number().finite(),shortCount:z.number().finite(),formatCounts:z.record(z.number().int().min(0).max(20)).optional(),targetMarks:z.number().finite(),slots:z.array(slotSchema).max(20),items:z.record(itemSchema),phase:z.enum(["setup","plan","draft"]),active:z.string().max(50),reviewer:z.string().max(200),sourcePage:z.object({pdfPage:z.number().int().positive().nullable(),printedPage:z.string().max(200).nullable()}).nullable()});
+const provenanceSchema = z.enum(["teacher_provided","ai_generated","unknown"]);
+const extraSourceSchema = z.object({provenance:provenanceSchema.optional(),id:z.string().regex(/^[A-Za-z0-9_-]{1,50}$/),text:z.string().max(20000),title:z.string().max(200).optional(),pdf_page:z.number().int().positive().nullable().optional(),printed_page:z.string().max(100).nullable().optional()});
+const savedSchema = z.object({sourceProvenance:provenanceSchema.optional(),source:z.string().max(20000),extraSources:z.array(extraSourceSchema).max(9).optional(),topic:z.string().max(200),subject:z.string().max(100).optional(),grade:z.string().max(100).optional(),board:z.string().max(100).optional(),syllabusOutcomes:z.string().max(20000).optional(),mcqCount:z.number().finite(),shortCount:z.number().finite(),formatCounts:z.record(z.number().int().min(0).max(20)).optional(),targetMarks:z.number().finite(),slots:z.array(slotSchema).max(20),items:z.record(itemSchema),phase:z.enum(["setup","plan","draft"]),active:z.string().max(50),reviewer:z.string().max(200),sourcePage:z.object({pdfPage:z.number().int().positive().nullable(),printedPage:z.string().max(200).nullable()}).nullable()});
 const withoutApproval = (item: Item, clearRepair = false): Item => {
   const { teacher_approved, approved_version, reviewer, repair_metadata, ...rest } = item;
   void teacher_approved; void approved_version; void reviewer;
@@ -65,6 +66,7 @@ export default function Home() {
   const autosaveKey = `question-studio-workspace-v2:${session?.user.id ?? "guest"}`;
   const [source, setSource] = useState(""), [topic, setTopic] = useState("");
   const [extraSources, setExtraSources] = useState<SourceDocument[]>([]);
+  const [sourceProvenance, setSourceProvenance] = useState<NonNullable<SourceDocument["provenance"]>>("unknown");
   const [syllabusOutcomes, setSyllabusOutcomes] = useState("");
   const [subject, setSubject] = useState(""), [grade, setGrade] = useState(""), [board, setBoard] = useState("");
   const [mcqCount, setMcqCount] = useState(2), [shortCount, setShortCount] = useState(2), [targetMarks, setTargetMarks] = useState(6);
@@ -83,7 +85,7 @@ export default function Home() {
   const [storageReady, setStorageReady] = useState(false), [storageFailed, setStorageFailed] = useState(false);
   const [storageOwner, setStorageOwner] = useState<string | null>(null);
   const [sourceChoices, setSourceChoices] = useState<SourceChoice[]>([]), [sourcePage, setSourcePage] = useState<{pdfPage:number|null;printedPage:string|null}|null>(null);
-  const documents: SourceDocument[] = [{id:"source-1",title:"Primary source",text:source,...(sourcePage ? {pdf_page:sourcePage.pdfPage,printed_page:sourcePage.printedPage} : {})},...extraSources];
+  const documents: SourceDocument[] = [{id:"source-1",title:"Primary source",text:source,provenance:sourceProvenance,...(sourcePage ? {pdf_page:sourcePage.pdfPage,printed_page:sourcePage.printedPage} : {})},...extraSources];
   const documentsFor = (slot:Slot) => documents.filter(doc=>!slot.source_ids || slot.source_ids.includes(doc.id));
   const sourcePayload = (slot:Slot) => { const selected = documentsFor(slot); return {sources:selected.map(({id,title,text})=>({id,title,text})),source_id:"source-1",source_ids:selected.map(doc=>doc.id)}; };
   const errors = validateBlueprint(source,slots,targetMarks,documents);
@@ -114,7 +116,7 @@ export default function Home() {
   useEffect(()=>{
     if (authLoading) return;
     const clearWorkspace = () => {
-      setSource("");setExtraSources([]);setTopic("");setSyllabusOutcomes("");setSubject("");setGrade("");setBoard("");setMcqCount(2);setShortCount(2);setExtraCounts({});setTargetMarks(6);
+      setSource("");setSourceProvenance("unknown");setExtraSources([]);setTopic("");setSyllabusOutcomes("");setSubject("");setGrade("");setBoard("");setMcqCount(2);setShortCount(2);setExtraCounts({});setTargetMarks(6);
       setSlots([]);setItems({});setPhase("setup");setActive("");setReviewer("");setSourcePage(null);
       setFeedback("");setSourceChoices([]);setGenerationProgress("");setDrawer(null);
     };
@@ -134,7 +136,7 @@ export default function Home() {
           const reviewed = value.teacher_approved && value.approved_version===value.version && value.reviewer?.trim() && valid(value,data.source,slot,data.extraSources ?? []);
           return [id,reviewed ? value : withoutApproval(value)];
         }));
-        setSource(data.source);setExtraSources(data.extraSources ?? []);setTopic(data.topic);setSubject(data.subject ?? "");setGrade(data.grade ?? "");setBoard(data.board ?? "");setSyllabusOutcomes(data.syllabusOutcomes ?? "");setMcqCount(data.mcqCount);setShortCount(data.shortCount);setExtraCounts(data.formatCounts ?? {});setTargetMarks(data.targetMarks);
+        setSource(data.source);setSourceProvenance(data.sourceProvenance ?? "unknown");setExtraSources(data.extraSources ?? []);setTopic(data.topic);setSubject(data.subject ?? "");setGrade(data.grade ?? "");setBoard(data.board ?? "");setSyllabusOutcomes(data.syllabusOutcomes ?? "");setMcqCount(data.mcqCount);setShortCount(data.shortCount);setExtraCounts(data.formatCounts ?? {});setTargetMarks(data.targetMarks);
         setSlots(data.slots);setItems(restored);setPhase(data.phase);setActive(data.active);setReviewer(data.reviewer);setSourcePage(data.sourcePage);
         setNotice("Restored your last saved work from this browser.");
       } else {
@@ -153,13 +155,13 @@ export default function Home() {
     if (!storageReady || storageOwner !== autosaveKey) return;
     const timer = window.setTimeout(()=>{
       try {
-        const workspace = {source,extraSources,topic,subject,grade,board,syllabusOutcomes,mcqCount,shortCount,formatCounts:extraCounts,targetMarks,slots,items,phase,active,reviewer,sourcePage};
+        const workspace = {source,sourceProvenance,extraSources,topic,subject,grade,board,syllabusOutcomes,mcqCount,shortCount,formatCounts:extraCounts,targetMarks,slots,items,phase,active,reviewer,sourcePage};
         savedSchema.parse(workspace);
         localStorage.setItem(autosaveKey,JSON.stringify(workspace));setStorageFailed(false);
       } catch { setStorageFailed(true); }
     },500);
     return ()=>window.clearTimeout(timer);
-  },[storageReady,storageOwner,autosaveKey,source,extraSources,topic,subject,grade,board,syllabusOutcomes,mcqCount,shortCount,extraCounts,targetMarks,slots,items,phase,active,reviewer,sourcePage]);
+  },[storageReady,storageOwner,autosaveKey,source,sourceProvenance,extraSources,topic,subject,grade,board,syllabusOutcomes,mcqCount,shortCount,extraCounts,targetMarks,slots,items,phase,active,reviewer,sourcePage]);
 
   useEffect(()=>{
     let active = true;
@@ -177,7 +179,7 @@ export default function Home() {
     return {"Content-Type":"application/json",Authorization:`Bearer ${data.session.access_token}`};
   }
   function editSource(value:string) {
-    setSourcePage(null); setSource(value); setNotice("");setAdvisory([]);
+    setSourcePage(null); setSourceProvenance("unknown"); setSource(value); setNotice("");setAdvisory([]);
     setItems(previous=>Object.fromEntries(Object.entries(previous).map(([id,value])=>[id,withoutApproval(value,true)])));
   }
   function loadExample() {
@@ -380,7 +382,7 @@ export default function Home() {
   function applyDraft(raw: unknown): boolean {
     const imported=parsePortalDraft(JSON.stringify(raw));
     if((source.trim() || slots.length || Object.keys(items).length) && !window.confirm("Opening this draft replaces your current work. Continue?"))return false;
-    setSource(imported.source);setExtraSources(imported.sources.slice(1));setSourcePage(imported.sourcePage);setTopic(imported.topic);setSubject(imported.subject);setGrade(imported.grade);setBoard(imported.board);setSyllabusOutcomes(imported.syllabusOutcomes);setSlots(imported.slots);setItems(imported.items);setTargetMarks(imported.targetMarks);setAdvisory([]);setAdvisoryId("");
+    setSource(imported.source);setSourceProvenance(imported.sources[0]?.provenance ?? "unknown");setExtraSources(imported.sources.slice(1));setSourcePage(imported.sourcePage);setTopic(imported.topic);setSubject(imported.subject);setGrade(imported.grade);setBoard(imported.board);setSyllabusOutcomes(imported.syllabusOutcomes);setSlots(imported.slots);setItems(imported.items);setTargetMarks(imported.targetMarks);setAdvisory([]);setAdvisoryId("");
     setMcqCount(imported.slots.filter(s=>(s.format ?? s.type)==="mcq").length);setShortCount(imported.slots.filter(s=>(s.format ?? s.type)==="short_answer").length);setExtraCounts(Object.fromEntries(FORMATS.filter(f=>f!=="mcq" && f!=="short_answer").map(f=>[f,imported.slots.filter(s=>(s.format ?? s.type)===f).length])));
     setActive(imported.slots[0].id);setPhase("draft");setShowPreflight(false);setShowPaperPreview(false);setNotice("Draft opened. Recorded reviews are manual and whole-paper review is still required.");return true;
   }
