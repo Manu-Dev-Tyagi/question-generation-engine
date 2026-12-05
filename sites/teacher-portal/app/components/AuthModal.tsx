@@ -38,8 +38,8 @@ export function AuthModal({ client, mode, onModeChange, onClose }: {
     if ((mode === "sign-up" || isPasswordOnly) && password !== confirmPassword) {
       setFailure("Passwords do not match."); return;
     }
-    if ((mode === "sign-up" || isPasswordOnly) && password.length < 8) {
-      setFailure("Choose a password with at least 8 characters."); return;
+    if ((mode === "sign-up" || isPasswordOnly) && password.length < 12) {
+      setFailure("Choose a password with at least 12 characters."); return;
     }
     setBusy(true);
     try {
