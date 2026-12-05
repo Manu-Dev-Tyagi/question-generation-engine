@@ -114,6 +114,27 @@ class GenerationTests(unittest.TestCase):
         self.assertEqual(requests[2].previous_item["answer"], "missing answer")
         self.assertIn("MCQ answer must match an option", requests[2].feedback)
 
+    def test_repair_guidance_distinguishes_previous_questions_from_evidence(self):
+        plan = copy.deepcopy(PLAN)
+        plan["slots"][1].update({"topics": ["plants"], "require_evidence_and_marking": True})
+        bad = {"question": "What do plants make?", "answer": "Food",
+               "quote": "Which prior question was asked?",
+               "evidence": [{"topic": "plants", "quote": "Plants use ... make food."}],
+               "marking_points": [{"criterion": "Identifies food", "marks": "2"}]}
+        requests = []
+        def generator(request):
+            requests.append(request)
+            return copy.deepcopy(bad)
+        result = generate_slot(plan, "s2", generator, max_repairs=1,
+                               existing_questions=[{"question": bad["quote"], "topics": []}])
+        self.assertEqual(result.status, "unverified")
+        self.assertEqual(result.item["quote"], bad["quote"])
+        self.assertIn("quote does not occur in assigned source", result.errors)
+        self.assertIn("evidence quote does not occur in assigned source", result.errors)
+        self.assertEqual(requests[1].previous_item["evidence"], bad["evidence"])
+        self.assertTrue(any("Never cite earlier questions" in message for message in requests[1].feedback))
+        self.assertTrue(any("non-contiguous excerpts" in message for message in requests[1].feedback))
+
     def test_exhausted_repair_and_provider_failure_are_unverified(self):
         bad = lambda request: {"question": "incomplete"}
         result = generate_slot(PLAN, "s1", bad, max_repairs=1)

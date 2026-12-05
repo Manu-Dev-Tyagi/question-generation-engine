@@ -37,6 +37,22 @@ class GenerationResult:
 Generator = Callable[[GenerationRequest], dict]
 
 
+def _repair_feedback(errors):
+    """Add actionable citation guidance without changing or guessing evidence."""
+    messages = tuple(errors)
+    citation_errors = {
+        "quote does not occur in assigned source",
+        "evidence quote does not occur in assigned source",
+        "quote must match the first evidence passage",
+    }
+    if citation_errors.intersection(errors):
+        messages += ("Use only exact contiguous excerpts from the assigned source documents. "
+                     "Never cite earlier questions, previous drafts or feedback. "
+                     "Use separate evidence entries for non-contiguous excerpts; "
+                     "make the top-level quote identical to the first evidence quote.",)
+    return messages
+
+
 def generate_paper(plan: dict, generator: Generator, max_repairs: int = 1, *, repair_quote_alias: bool = False) -> dict:
     """Generate every planned slot and return a reviewable, unapproved draft."""
     validate_plan(plan)
@@ -102,7 +118,7 @@ def generate_slot(plan: dict, slot_id: str, generator: Generator, max_repairs: i
         source_documents = tuple({key: deepcopy(entry[key]) for key in
                                   ("id", "text", "title", "pdf_page", "printed_page") if key in entry}
                                  for entry in assigned_sources)
-        request = GenerationRequest(deepcopy(slot), source["text"], tuple(errors), deepcopy(previous_item),
+        request = GenerationRequest(deepcopy(slot), source["text"], _repair_feedback(errors), deepcopy(previous_item),
                                     source_documents if len(assigned_sources) > 1 else (),
                                     tuple(deepcopy(existing_questions)))
         try:

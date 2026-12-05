@@ -1,18 +1,27 @@
 import { BLOOM_LEVELS, FORMATS, SKILLS, STYLES, MAX_SLOTS, formatType, matchesFormat, forbiddenMcqOption, weightsMatchSlots, type Slot } from "./blueprint";
 import { validateEvidenceAndMarks } from "./item-evidence";
+import { repairEmbeddedOptions } from "./embedded-options";
 export type { Slot } from "./blueprint";
 export type SourceDocument = { id: string; text: string; title?: string; pdf_page?: number | null; printed_page?: string | null };
 export type Evidence = { topic: string; quote: string; source_id?: string };
 export type MarkingPoint = { criterion: string; marks: number | string };
-export type RepairMetadata = {kind:"quote_alias"; original_quote:string};
+export type RepairMetadata = {kind:"quote_alias"; original_quote:string} | {kind:"embedded_options";original_question:string;original_answer:string};
 export type Item = { question: string; answer: string; quote: string; evidence?: Evidence[]; marking_points?: MarkingPoint[]; repair_metadata?:RepairMetadata; options?: string[]; version: number; teacher_approved?: boolean; approved_version?: number; reviewer?: string };
 export type PortalDraft = { source: string; sources: SourceDocument[]; topic: string; subject:string; grade:string; board:string; slots: Slot[]; items: Record<string, Item>; targetMarks: number; sourcePage: {pdfPage:number|null; printedPage:string|null}|null };
 const object = (value: unknown): Record<string, unknown> | null => value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
 const fail = (message: string): never => { throw new Error(message); };
 
 /** Audit metadata is untrusted on import and must point to an assigned source. */
-export function parseRepairMetadata(value:unknown, sources:SourceDocument[], evidence:Evidence[] | undefined):RepairMetadata {
+export function parseRepairMetadata(value:unknown, sources:SourceDocument[], evidence:Evidence[] | undefined, item?:Pick<Item,"question"|"answer"|"options">):RepairMetadata {
   const data=object(value);
+  if (data?.kind==="embedded_options") {
+    if (typeof data.original_question!=="string" || typeof data.original_answer!=="string" || !item) throw new Error("Invalid options-repair metadata.");
+    const extracted=repairEmbeddedOptions({question:data.original_question,answer:data.original_answer});
+    if (!extracted.repair_metadata || extracted.item.question!==item.question || extracted.item.answer!==item.answer ||
+        !Array.isArray(extracted.item.options) || !Array.isArray(item.options) ||
+        extracted.item.options.length!==item.options.length || extracted.item.options.some((option,index)=>option!==item.options![index])) throw new Error("Invalid options-repair metadata.");
+    return extracted.repair_metadata;
+  }
   const first=evidence?.[0], sourceId=first?.source_id ?? (sources.length===1 ? sources[0].id : undefined);
   const source=sources.find(entry=>entry.id===sourceId);
   if (!data || data.kind!=="quote_alias" || typeof data.original_quote!=="string" || !data.original_quote.trim() ||
@@ -109,7 +118,7 @@ export function parsePortalDraft(text: string): PortalDraft {
       clean.evidence = item.evidence as Evidence[];
     }
     if (item.repair_metadata !== undefined) {
-      try {clean.repair_metadata=parseRepairMetadata(item.repair_metadata,assignedSources,clean.evidence);}
+      try {clean.repair_metadata=parseRepairMetadata(item.repair_metadata,assignedSources,clean.evidence,clean);}
       catch {return fail(`Question ${id} has invalid evidence-repair metadata.`);}
     }
     if (item.marking_points !== undefined) {

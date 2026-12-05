@@ -14,7 +14,7 @@ import { useAuth } from "./components/AuthProvider";
 
 const initialSource = "Green plants make carbohydrates from carbon dioxide and water through photosynthesis, using sunlight and chlorophyll. Chlorophyll absorbs light energy. Carbon dioxide enters leaves through pores called stomata. Stomata can close to reduce water loss. Roots take up water from the soil.";
 const slotSchema = z.object({id:z.string().min(1).max(50),type:z.enum(["mcq","short_answer"]),marks:z.number().finite(),bloom:z.enum(["remember","understand","apply","analyze","evaluate"]),difficulty:z.enum(["easy","medium","hard"]),format:z.enum(FORMATS).optional(),skill:z.enum(SKILLS).optional(),style:z.enum(STYLES).optional(),topics:z.array(z.string().max(200)).max(5),source_quote:z.string().max(1500),source_quote_id:z.string().max(50).optional(),source_ids:z.array(z.string().max(50)).min(1).max(10).optional(),reason:z.string().max(500).optional(),suggested_marks:z.string().max(20).optional()});
-const itemSchema = z.object({question:z.string().max(20000),answer:z.string().max(20000),quote:z.string().max(20000),evidence:z.array(z.object({topic:z.string().max(200),quote:z.string().max(1500),source_id:z.string().max(80).optional()})).max(20).optional(),marking_points:z.array(z.object({criterion:z.string().max(1000),marks:z.union([z.string().max(30),z.number().finite()])})).max(50).optional(),repair_metadata:z.object({kind:z.literal("quote_alias"),original_quote:z.string().min(1).max(1500)}).optional(),options:z.array(z.string().max(20000)).max(4).optional(),version:z.number().int().positive(),teacher_approved:z.boolean().optional(),approved_version:z.number().int().positive().optional(),reviewer:z.string().max(200).optional()});
+const itemSchema = z.object({question:z.string().max(20000),answer:z.string().max(20000),quote:z.string().max(20000),evidence:z.array(z.object({topic:z.string().max(200),quote:z.string().max(1500),source_id:z.string().max(80).optional()})).max(20).optional(),marking_points:z.array(z.object({criterion:z.string().max(1000),marks:z.union([z.string().max(30),z.number().finite()])})).max(50).optional(),repair_metadata:z.discriminatedUnion("kind",[z.object({kind:z.literal("quote_alias"),original_quote:z.string().min(1).max(1500)}),z.object({kind:z.literal("embedded_options"),original_question:z.string().min(1).max(20000),original_answer:z.string().min(1).max(20000)})]).optional(),options:z.array(z.string().max(20000)).max(4).optional(),version:z.number().int().positive(),teacher_approved:z.boolean().optional(),approved_version:z.number().int().positive().optional(),reviewer:z.string().max(200).optional()});
 const extraSourceSchema = z.object({id:z.string().regex(/^[A-Za-z0-9_-]{1,50}$/),text:z.string().max(20000),title:z.string().max(200).optional(),pdf_page:z.number().int().positive().nullable().optional(),printed_page:z.string().max(100).nullable().optional()});
 const savedSchema = z.object({source:z.string().max(20000),extraSources:z.array(extraSourceSchema).max(9).optional(),topic:z.string().max(200),subject:z.string().max(100).optional(),grade:z.string().max(100).optional(),board:z.string().max(100).optional(),mcqCount:z.number().finite(),shortCount:z.number().finite(),formatCounts:z.record(z.number().int().min(0).max(20)).optional(),targetMarks:z.number().finite(),slots:z.array(slotSchema).max(20),items:z.record(itemSchema),phase:z.enum(["setup","plan","draft"]),active:z.string().max(50),reviewer:z.string().max(200),sourcePage:z.object({pdfPage:z.number().int().positive().nullable(),printedPage:z.string().max(200).nullable()}).nullable()});
 const withoutApproval = (item: Item, clearRepair = false): Item => {
@@ -25,7 +25,7 @@ const withoutApproval = (item: Item, clearRepair = false): Item => {
 function valid(item: Item | undefined, source: string, slot: Slot, extraSources: SourceDocument[] = []) {
   const documents = [{id:"source-1",text:source},...extraSources].filter(doc=>!slot.source_ids || slot.source_ids.includes(doc.id));
   if (!item || !item.question.trim() || !item.answer.trim() || !item.quote.trim() || !(item.evidence ? documents.some(doc=>doc.text.includes(item.quote)) : source.includes(item.quote)) || !validEvidenceAndMarks(item,slot,documents.length === 1 ? documents[0].text : documents) || !matchesFormat(slot.format ?? slot.type,item.question)) return false;
-  if (item.repair_metadata) {try {parseRepairMetadata(item.repair_metadata,documents,item.evidence);} catch {return false;}}
+  if (item.repair_metadata) {try {parseRepairMetadata(item.repair_metadata,documents,item.evidence,item);} catch {return false;}}
   return slot.type !== "mcq" || (!!item.options && item.options.length === 4 && item.options.every(x=>x.trim() && !forbiddenMcqOption(x)) && new Set(item.options.map(x=>x.trim().toLocaleLowerCase())).size === 4 && item.options.includes(item.answer));
 }
 
@@ -39,11 +39,11 @@ function cleanGeneratedItem(value: unknown, source: string, slot: Slot, version:
   if (!parsed.success) throw new Error("AI returned invalid evidence or marking points.");
   item.evidence = parsed.data.evidence;
   item.marking_points = parsed.data.marking_points;
-  if (parsed.data.repair_metadata) item.repair_metadata = parseRepairMetadata(parsed.data.repair_metadata,[{id:"source-1",text:source},...extraSources].filter(doc=>!slot.source_ids || slot.source_ids.includes(doc.id)),item.evidence);
   if (slot.type === "mcq") {
     if (!Array.isArray(raw.options) || raw.options.some(option=>typeof option!=="string")) throw new Error("AI returned invalid options.");
     item.options = raw.options as string[];
   }
+  if (parsed.data.repair_metadata) item.repair_metadata = parseRepairMetadata(parsed.data.repair_metadata,[{id:"source-1",text:source},...extraSources].filter(doc=>!slot.source_ids || slot.source_ids.includes(doc.id)),item.evidence,item);
   if (!valid(item,source,slot,extraSources)) throw new Error("The draft failed source or structure checks. Try again.");
   return item;
 }
@@ -105,7 +105,7 @@ export default function Home() {
         if (ids.size !== data.slots.length || Object.keys(data.items).some(id=>!ids.has(id))) throw new Error("Invalid saved draft");
         const restored = Object.fromEntries(Object.entries(data.items).map(([id,value])=>{
           const slot = data.slots.find(entry=>entry.id===id)!;
-          if (value.repair_metadata) parseRepairMetadata(value.repair_metadata,[{id:"source-1",text:data.source},...(data.extraSources ?? [])].filter(doc=>!slot.source_ids || slot.source_ids.includes(doc.id)),value.evidence);
+          if (value.repair_metadata) parseRepairMetadata(value.repair_metadata,[{id:"source-1",text:data.source},...(data.extraSources ?? [])].filter(doc=>!slot.source_ids || slot.source_ids.includes(doc.id)),value.evidence,value);
           const reviewed = value.teacher_approved && value.approved_version===value.version && value.reviewer?.trim() && valid(value,data.source,slot,data.extraSources ?? []);
           return [id,reviewed ? value : withoutApproval(value)];
         }));
@@ -200,7 +200,7 @@ export default function Home() {
   }
   function changeItem(id:string, patch:Partial<Item>) {
     setAdvisory([]);
-    setItems(previous=>{const current=previous[id]; if(!current)return previous; const changesEvidence=["question","quote","evidence"].some(key=>Object.prototype.hasOwnProperty.call(patch,key)); return {...previous,[id]:{...withoutApproval(current,changesEvidence),...patch,version:current.version+1}};});
+    setItems(previous=>{const current=previous[id]; if(!current)return previous; const changesEvidence=["question","answer","options","quote","evidence"].some(key=>Object.prototype.hasOwnProperty.call(patch,key)); return {...previous,[id]:{...withoutApproval(current,changesEvidence),...patch,version:current.version+1}};});
     setNotice("");
   }
   function makePlan() {

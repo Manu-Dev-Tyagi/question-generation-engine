@@ -1,6 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parsePortalDraft, validEvidenceAndMarks, questionOverlapHints } from '../lib/draft.ts';
+import { repairEmbeddedOptions } from '../lib/embedded-options.ts';
+
+test('preserves audited option extraction and rejects edited audit input',()=>{
+  const d=sample();
+  const original={question:'What helps?\nOptions:\n(a) Light\n(b) Wind\n(c) Sound\n(d) Heat',answer:'(a) Light'};
+  const repaired=repairEmbeddedOptions(original);
+  Object.assign(d.items.q1,repaired.item,{repair_metadata:repaired.repair_metadata});
+  const restored=parsePortalDraft(JSON.stringify(d));
+  assert.equal(restored.items.q1.repair_metadata.kind,'embedded_options');
+  assert.equal(restored.items.q1.answer,'Light');
+  d.items.q1.repair_metadata.original_answer='(b) Wind';
+  assert.throws(()=>parsePortalDraft(JSON.stringify(d)));
+});
 
 test('imports separate source citations and preserves selected documents', () => {
   const draft = sample();
