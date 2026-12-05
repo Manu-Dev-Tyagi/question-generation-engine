@@ -114,3 +114,11 @@ test('similarity hints are advisory and identify overlapping drafts',()=>{
   const hints=questionOverlapHints(slots,items,'q1');
   assert.equal(hints.length,1);assert.match(hints[0],/Question 2/);
 });
+test('warns about shared source evidence without treating it as proof of repetition',()=>{
+  const slots=[{id:'q1',topics:['Poetry'],skill:'interpret'},{id:'q2',topics:['Poetry'],skill:'analyze'}];
+  const evidence=[{source_id:'source-1',quote:'A crow shakes snow.'}];
+  const items={q1:{question:'What happens to the speaker?',evidence},q2:{question:'How does the image affect tone?',evidence}};
+  assert.match(questionOverlapHints(slots,items,'q2')[0],/same source excerpt/);
+  items.q2.evidence=[{source_id:'source-2',quote:'A crow shakes snow.'}];
+  assert.deepEqual(questionOverlapHints(slots,items,'q2'),[]);
+});

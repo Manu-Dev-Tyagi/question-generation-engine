@@ -49,6 +49,10 @@ export function questionOverlapHints(slots: Slot[], items: Record<string, Item>,
     const otherWords = words(candidate.question), common = [...ownWords].filter(word => otherWords.has(word)).length;
     const union = new Set([...ownWords, ...otherWords]).size;
     const sharedTopics = other.topics.map(topic => topic.trim()).filter(topic => ownTopics.has(topic.toLocaleLowerCase()));
+    const ownEvidence = current.evidence ?? (current.quote ? [{quote:current.quote,source_id:"source-1"}] : []);
+    const otherEvidence = candidate.evidence ?? (candidate.quote ? [{quote:candidate.quote,source_id:"source-1"}] : []);
+    const sharedPassage = ownEvidence.some(a => a.quote?.trim() && otherEvidence.some(b => b.quote?.trim() && (a.source_id ?? "source-1") === (b.source_id ?? "source-1") && a.quote.normalize("NFKC").trim() === b.quote.normalize("NFKC").trim()));
+    if (sharedPassage) return [`Question ${index + 1} uses the same source excerpt; check that the questions assess different ideas.`];
     if (union && common / union >= 0.6) return [`Question ${index + 1} has similar wording; compare the two drafts.`];
     if (sharedTopics.length && slot.skill === other.skill) return [`Question ${index + 1} shares topic and skill (${sharedTopics.join(", ")}); check for repetition.`];
     return [];
