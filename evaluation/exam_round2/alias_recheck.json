@@ -1,0 +1,132 @@
+[
+  {
+    "paper": "unit_test",
+    "before_checked": 7,
+    "after_checked": 9,
+    "details": {
+      "q1": {
+        "status": "code_checked",
+        "errors": [],
+        "audit": null
+      },
+      "q2": {
+        "status": "code_checked",
+        "errors": [],
+        "audit": null
+      },
+      "q3": {
+        "status": "code_checked",
+        "errors": [],
+        "audit": null
+      },
+      "q4": {
+        "status": "unverified",
+        "errors": [
+          "MCQ requires four non-empty options"
+        ],
+        "audit": null
+      },
+      "q5": {
+        "status": "code_checked",
+        "errors": [],
+        "audit": null
+      },
+      "q6": {
+        "status": "code_checked",
+        "errors": [],
+        "audit": null
+      },
+      "q7": {
+        "status": "code_checked",
+        "errors": [],
+        "audit": null
+      },
+      "q8": {
+        "status": "code_checked",
+        "errors": [],
+        "audit": {
+          "quote_alias_repair": {
+            "original_quote": "Aerobic respiration uses oxygen and produces carbon dioxide and water; anaerobic pathways operate without oxygen and release less energy. Yeast can produce ethanol and carbon dioxide anaerobically; working muscles may form lactic acid when oxygen is insufficient.",
+            "source_id": "life-processes"
+          }
+        }
+      },
+      "q9": {
+        "status": "code_checked",
+        "errors": [],
+        "audit": null
+      },
+      "q10": {
+        "status": "code_checked",
+        "errors": [],
+        "audit": {
+          "quote_alias_repair": {
+            "original_quote": "Green plants and certain other autotrophs make carbohydrates from carbon dioxide and water using light energy captured by chlorophyll. Oxygen is released during photosynthesis. Some carbohydrate is stored as starch. Carbon dioxide enters leaves through stomatal pores. Guard cells control the opening and closing of stomata, balancing gas exchange with water loss.",
+            "source_id": "life-processes"
+          }
+        }
+      }
+    }
+  },
+  {
+    "paper": "final_exam",
+    "before_checked": 9,
+    "after_checked": 9,
+    "details": {
+      "q1": {
+        "status": "code_checked",
+        "errors": [],
+        "audit": null
+      },
+      "q2": {
+        "status": "code_checked",
+        "errors": [],
+        "audit": null
+      },
+      "q3": {
+        "status": "code_checked",
+        "errors": [],
+        "audit": null
+      },
+      "q4": {
+        "status": "code_checked",
+        "errors": [],
+        "audit": null
+      },
+      "q5": {
+        "status": "code_checked",
+        "errors": [],
+        "audit": null
+      },
+      "q6": {
+        "status": "code_checked",
+        "errors": [],
+        "audit": null
+      },
+      "q7": {
+        "status": "code_checked",
+        "errors": [],
+        "audit": null
+      },
+      "q8": {
+        "status": "unverified",
+        "errors": [
+          "quote does not occur in assigned source",
+          "evidence quote does not occur in assigned source",
+          "quote must match the first evidence passage"
+        ],
+        "audit": null
+      },
+      "q9": {
+        "status": "code_checked",
+        "errors": [],
+        "audit": null
+      },
+      "q10": {
+        "status": "code_checked",
+        "errors": [],
+        "audit": null
+      }
+    }
+  }
+]

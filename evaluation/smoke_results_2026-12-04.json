@@ -1,0 +1,154 @@
+{
+  "description": "Synthetic nine-format smoke test; preliminary agent review, not teacher-approved or a benchmark. Models: first three Gemini 3.1 Flash-Lite, remaining six Gemini 3.5 Flash-Lite.",
+  "results": [
+    {
+      "id": "math_numerical",
+      "format": "numerical",
+      "status": "code_checked",
+      "attempts": 1,
+      "errors": [],
+      "item": {
+        "question": "For the quadratic equation x² - 5x + 6 = 0, first calculate the discriminant D = b² - 4ac, then use the discriminant to determine if the roots are distinct real, repeated real, or non-real. Show your work.",
+        "answer": "D = (-5)² - 4(1)(6) = 25 - 24 = 1. Since D = 1 > 0, the equation has two distinct real roots.",
+        "quote": "The discriminant D = b² − 4ac indicates two distinct real roots if D > 0, one repeated real root if D = 0, and no real roots if D < 0.",
+        "version": 1
+      },
+      "review_criteria": "Check every calculation, that both topics are needed, and the requested marks fit the steps.",
+      "preliminary_review": "Does not require calculating the assigned roots; topic coverage incomplete."
+    },
+    {
+      "id": "math_blank",
+      "format": "fill_blank",
+      "status": "code_checked",
+      "attempts": 1,
+      "errors": [],
+      "item": {
+        "question": "For a quadratic equation ax² + bx + c = 0, if the discriminant D = ____, the equation has one repeated real root.",
+        "answer": "0",
+        "quote": "If D = 0, the equation has one repeated real root.",
+        "version": 1
+      },
+      "review_criteria": "Check that the blank has an unambiguous correct answer.",
+      "preliminary_review": "Answer matches source; blank is unambiguous."
+    },
+    {
+      "id": "civics_assertion",
+      "format": "assertion_reason",
+      "status": "code_checked",
+      "attempts": 1,
+      "errors": [],
+      "item": {
+        "question": "Assertion (A): An independent judiciary is essential to a democratic system. Reason (R): The judiciary is responsible for interpreting laws and ensuring that government actions remain compliant with the constitution.",
+        "options": [
+          "Both A and R are true, and R is the correct explanation of A.",
+          "Both A and R are true, but R is not the correct explanation of A.",
+          "A is true, but R is false.",
+          "A is false, but R is true."
+        ],
+        "answer": "Both A and R are true, and R is the correct explanation of A.",
+        "quote": "An independent judiciary can review whether government actions comply with the constitution.",
+        "version": 1
+      },
+      "review_criteria": "Check assertion and reason independently for truth and whether the reason explains the assertion; verify exactly one option.",
+      "preliminary_review": "Claims judicial independence is essential, a stronger conclusion than the source explicitly supports."
+    },
+    {
+      "id": "civics_case",
+      "format": "case_based",
+      "status": "code_checked",
+      "attempts": 1,
+      "errors": [],
+      "item": {
+        "question": "A local government agency recently approved a controversial budget for repairing local roads without informing the public beforehand, leading to outrage among residents who feel they had no say. Based on the provided text, apply the concepts of citizen participation and accountability to explain two distinct actions the residents can take to address this situation and ensure the officials face consequences for their misconduct.",
+        "answer": "Residents can use citizen participation by attending public meetings and petitioning their representatives to voice their concerns. Additionally, through accountability, officials can be required to explain their decisions and face consequences for any misconduct.",
+        "quote": "Citizens can attend public meetings and petition representatives. Transparency makes government decisions and spending visible, enabling public scrutiny. Accountability means officials explain decisions and can face consequences for misconduct.",
+        "version": 1
+      },
+      "review_criteria": "Check the scenario is clearly labelled hypothetical and solvable from the source, and both topics matter.",
+      "preliminary_review": "Question assumes misconduct and asks how residents ensure consequences; the source does not establish either."
+    },
+    {
+      "id": "civics_matching",
+      "format": "matching",
+      "status": "code_checked",
+      "attempts": 1,
+      "errors": [],
+      "item": {
+        "question": "Match the government branch in Column A with its primary function in Column B based on the text:\n\nColumn A\n1. Legislature\n2. Executive\n3. Judiciary\n\nColumn B\nA. Implements laws\nB. Interprets laws and settles disputes\nC. Makes laws",
+        "answer": "1-C, 2-A, 3-B",
+        "quote": "The legislature makes laws, the executive implements laws, and the judiciary interprets laws and settles disputes.",
+        "version": 1
+      },
+      "review_criteria": "Check the columns are complete, have unambiguous matches, and the key is correct.",
+      "preliminary_review": "Mapping matches the source."
+    },
+    {
+      "id": "science_mcq",
+      "format": "mcq",
+      "status": "code_checked",
+      "attempts": 1,
+      "errors": [],
+      "item": {
+        "question": "Which of the following is absorbed by chlorophyll during photosynthesis?",
+        "options": [
+          "Light energy",
+          "Carbon dioxide",
+          "Carbohydrates",
+          "Water"
+        ],
+        "answer": "Light energy",
+        "quote": "Chlorophyll absorbs light energy.",
+        "version": 1
+      },
+      "review_criteria": "Check the keyed option is correct, distractors are distinct, and only one option is defensible.",
+      "preliminary_review": "Asks recall of a fact even though the requested skill is explanation."
+    },
+    {
+      "id": "science_very_short",
+      "format": "very_short_answer",
+      "status": "code_checked",
+      "attempts": 1,
+      "errors": [],
+      "item": {
+        "question": "Through what plant structures does carbon dioxide enter leaves?",
+        "answer": "Stomata",
+        "quote": "Carbon dioxide enters leaves through stomata, which can close to reduce water loss.",
+        "version": 1
+      },
+      "review_criteria": "Check the answer is brief, specific, and supported.",
+      "preliminary_review": "Answer matches the provided source."
+    },
+    {
+      "id": "science_short",
+      "format": "short_answer",
+      "status": "code_checked",
+      "attempts": 1,
+      "errors": [],
+      "item": {
+        "question": "Explain how stomata help in reducing water loss from leaves based on the source.",
+        "answer": "Stomata help reduce water loss because they have the ability to close, which prevents water from escaping when open.",
+        "quote": "stomata, which can close to reduce water loss.",
+        "version": 1
+      },
+      "review_criteria": "Check the answer connects both requested topics and fits two marks.",
+      "preliminary_review": "Answer is internally unclear: it says closing prevents escape when open."
+    },
+    {
+      "id": "science_long",
+      "format": "long_answer",
+      "status": "code_checked",
+      "attempts": 1,
+      "errors": [],
+      "item": {
+        "question": "Explain the step-by-step role of stomata and roots in the interrelated processes of photosynthesis and water regulation in plants, based on the text.",
+        "answer": "First, roots take up water from the soil, which is one of the necessary ingredients along with sunlight and carbon dioxide that plants use to make carbohydrates through photosynthesis. Second, carbon dioxide enters the leaves through stomata to support this process. Finally, stomata can close to reduce water loss, balancing the plant's need for gas exchange during photosynthesis with the conservation of the water taken up by the roots.",
+        "quote": "Carbon dioxide enters leaves through stomata, which can close to reduce water loss. Roots take up water from the soil.",
+        "format": "long_answer",
+        "marks": 4,
+        "version": 1
+      },
+      "review_criteria": "Check that all topics are needed and the limited source supports enough distinct marking points.",
+      "preliminary_review": "Covers the three assigned topics, though the answer includes a balancing inference that warrants review."
+    }
+  ]
+}

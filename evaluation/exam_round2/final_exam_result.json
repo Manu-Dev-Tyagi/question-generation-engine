@@ -1,0 +1,661 @@
+{
+  "metadata": {
+    "exam_type": "final_exam",
+    "class": "10",
+    "subject": "Science",
+    "chapter": "Life Processes",
+    "source_url": "https://www.ncert.nic.in/textbook/pdf/jesc105.pdf",
+    "source_kind": "original NCERT-aligned synopsis",
+    "note": "Illustrative single-chapter paper; not an official CBSE pattern or full syllabus."
+  },
+  "plan": {
+    "total_marks": "30",
+    "bloom_weights": {
+      "remember": "0.1",
+      "understand": "0.3",
+      "apply": "0.2",
+      "analyze": "0.4",
+      "evaluate": "0.0"
+    },
+    "sources": [
+      {
+        "id": "life-processes",
+        "text": "Class 10 science: life processes — original reference synopsis\n\nLiving organisms need ongoing maintenance. Nutrition supplies materials and energy sources; respiration releases usable energy from food; transport distributes substances; excretion removes metabolic wastes. A multicellular organism has many cells that are not in direct contact with the environment, so simple diffusion alone is inadequate for supplying every cell.\n\nNutrition in plants: Green plants and certain other autotrophs make carbohydrates from carbon dioxide and water using light energy captured by chlorophyll. Oxygen is released during photosynthesis. Some carbohydrate is stored as starch. Carbon dioxide enters leaves through stomatal pores. Guard cells control the opening and closing of stomata, balancing gas exchange with water loss. Roots absorb water and minerals from the soil.\n\nNutrition in humans: Food travels through the mouth, food pipe, stomach, small intestine and large intestine. Saliva begins starch digestion. Muscular contractions move food along the gut. The stomach secretes acid and digestive enzymes, while mucus protects its lining. Bile produced by the liver helps break large fat droplets into smaller ones; pancreatic and intestinal enzymes assist digestion. The small intestine absorbs digested nutrients through villi, which increase absorption surface area.\n\nBreathing and respiration: Breathing moves air into and out of the lungs; cellular respiration breaks down food molecules to release usable energy. In humans, the lungs contain many alveoli with thin walls, a rich blood supply and a large surface area, supporting gas exchange. Haemoglobin carries oxygen in the blood. Aerobic respiration uses oxygen and produces carbon dioxide and water; anaerobic pathways operate without oxygen and release less energy. Yeast can produce ethanol and carbon dioxide anaerobically; working muscles may form lactic acid when oxygen is insufficient.\n\nTransport in humans: Blood consists of plasma and formed elements including red cells, white cells and platelets. The heart pumps blood through arteries, veins and capillaries. Arteries carry blood away from the heart; veins carry it towards the heart. Capillaries allow exchange with tissues. In double circulation blood passes through the heart twice during one complete circuit: one pathway connects heart and lungs, the other connects heart and body. Separation of oxygen-rich and oxygen-poor blood supports efficient oxygen delivery.\n\nTransport in plants: Xylem carries water and dissolved minerals from roots toward other parts. Water loss through leaves contributes to an upward pull. Phloem transports sugars made in leaves to other parts where they are needed or stored. The movement of food through phloem can occur in different directions, depending on sources and sinks.\n\nExcretion: Human kidneys filter blood; microscopic units called nephrons help form urine through filtration and selective reabsorption. Urine passes from the kidneys through ureters to the urinary bladder and leaves through the urethra. Plants can store some waste in vacuoles, leaves, gums or resins, or release some wastes into surrounding soil. Removal of undigested food from the digestive tract is egestion, distinct from excretion of metabolic wastes."
+      }
+    ],
+    "slots": [
+      {
+        "id": "q1",
+        "type": "mcq",
+        "format": "mcq",
+        "skill": "apply",
+        "style": "scenario",
+        "bloom": "apply",
+        "marks": "1",
+        "difficulty": "medium",
+        "topics": [
+          "photosynthesis"
+        ],
+        "source_id": "life-processes",
+        "grade": "10",
+        "subject": "Science",
+        "chapter": "Life Processes",
+        "exam_type": "final_exam",
+        "require_evidence_and_marking": true
+      },
+      {
+        "id": "q2",
+        "type": "mcq",
+        "format": "mcq",
+        "skill": "explain",
+        "style": "source",
+        "bloom": "understand",
+        "marks": "1",
+        "difficulty": "medium",
+        "topics": [
+          "respiration"
+        ],
+        "source_id": "life-processes",
+        "grade": "10",
+        "subject": "Science",
+        "chapter": "Life Processes",
+        "exam_type": "final_exam",
+        "require_evidence_and_marking": true
+      },
+      {
+        "id": "q3",
+        "type": "mcq",
+        "format": "mcq",
+        "skill": "interpret",
+        "style": "source",
+        "bloom": "analyze",
+        "marks": "1",
+        "difficulty": "medium",
+        "topics": [
+          "circulation"
+        ],
+        "source_id": "life-processes",
+        "grade": "10",
+        "subject": "Science",
+        "chapter": "Life Processes",
+        "exam_type": "final_exam",
+        "require_evidence_and_marking": true
+      },
+      {
+        "id": "q4",
+        "type": "mcq",
+        "format": "assertion_reason",
+        "skill": "explain",
+        "style": "source",
+        "bloom": "understand",
+        "marks": "1",
+        "difficulty": "medium",
+        "topics": [
+          "stomata",
+          "water loss"
+        ],
+        "source_id": "life-processes",
+        "grade": "10",
+        "subject": "Science",
+        "chapter": "Life Processes",
+        "exam_type": "final_exam",
+        "require_evidence_and_marking": true
+      },
+      {
+        "id": "q5",
+        "type": "short_answer",
+        "format": "matching",
+        "skill": "recall",
+        "style": "direct",
+        "bloom": "remember",
+        "marks": "3",
+        "difficulty": "easy",
+        "topics": [
+          "life processes"
+        ],
+        "source_id": "life-processes",
+        "grade": "10",
+        "subject": "Science",
+        "chapter": "Life Processes",
+        "exam_type": "final_exam",
+        "require_evidence_and_marking": true
+      },
+      {
+        "id": "q6",
+        "type": "short_answer",
+        "format": "short_answer",
+        "skill": "compare",
+        "style": "direct",
+        "bloom": "analyze",
+        "marks": "3",
+        "difficulty": "medium",
+        "topics": [
+          "plant transport",
+          "human circulation"
+        ],
+        "source_id": "life-processes",
+        "grade": "10",
+        "subject": "Science",
+        "chapter": "Life Processes",
+        "exam_type": "final_exam",
+        "require_evidence_and_marking": true
+      },
+      {
+        "id": "q7",
+        "type": "short_answer",
+        "format": "short_answer",
+        "skill": "explain",
+        "style": "multi_step",
+        "bloom": "understand",
+        "marks": "3",
+        "difficulty": "medium",
+        "topics": [
+          "digestion",
+          "nutrient absorption"
+        ],
+        "source_id": "life-processes",
+        "grade": "10",
+        "subject": "Science",
+        "chapter": "Life Processes",
+        "exam_type": "final_exam",
+        "require_evidence_and_marking": true
+      },
+      {
+        "id": "q8",
+        "type": "short_answer",
+        "format": "case_based",
+        "skill": "apply",
+        "style": "scenario",
+        "bloom": "apply",
+        "marks": "5",
+        "difficulty": "hard",
+        "topics": [
+          "respiration",
+          "human circulation"
+        ],
+        "source_id": "life-processes",
+        "grade": "10",
+        "subject": "Science",
+        "chapter": "Life Processes",
+        "exam_type": "final_exam",
+        "require_evidence_and_marking": true
+      },
+      {
+        "id": "q9",
+        "type": "short_answer",
+        "format": "long_answer",
+        "skill": "explain",
+        "style": "multi_step",
+        "bloom": "analyze",
+        "marks": "6",
+        "difficulty": "hard",
+        "topics": [
+          "excretion",
+          "nephron"
+        ],
+        "source_id": "life-processes",
+        "grade": "10",
+        "subject": "Science",
+        "chapter": "Life Processes",
+        "exam_type": "final_exam",
+        "require_evidence_and_marking": true
+      },
+      {
+        "id": "q10",
+        "type": "short_answer",
+        "format": "long_answer",
+        "skill": "explain",
+        "style": "multi_step",
+        "bloom": "analyze",
+        "marks": "6",
+        "difficulty": "hard",
+        "topics": [
+          "photosynthesis",
+          "plant transport"
+        ],
+        "source_id": "life-processes",
+        "grade": "10",
+        "subject": "Science",
+        "chapter": "Life Processes",
+        "exam_type": "final_exam",
+        "require_evidence_and_marking": true
+      }
+    ]
+  },
+  "items": {
+    "q1": {
+      "question": "A student is observing a potted green plant kept under bright sunlight. The plant is actively manufacturing carbohydrates from carbon dioxide and water. Which of the following events occurs during this process to maintain gas exchange while regulating internal water content?",
+      "options": [
+        "Guard cells control the opening and closing of stomata to balance gas exchange with water loss.",
+        "Root cells absorb mineral salts from the surrounding soil through active transport.",
+        "Leaves store excess synthesized carbohydrates in the form of insoluble starch.",
+        "Oxygen-poor blood is separated from oxygen-rich blood within vascular tissues."
+      ],
+      "answer": "Guard cells control the opening and closing of stomata to balance gas exchange with water loss.",
+      "quote": "Carbon dioxide enters leaves through stomatal pores. Guard cells control the opening and closing of stomata, balancing gas exchange with water loss.",
+      "evidence": [
+        {
+          "topic": "photosynthesis",
+          "quote": "Carbon dioxide enters leaves through stomatal pores. Guard cells control the opening and closing of stomata, balancing gas exchange with water loss."
+        }
+      ],
+      "marking_points": [
+        {
+          "criterion": "Identifies the correct mechanism by which guard cells balance gas exchange and water loss during photosynthesis.",
+          "marks": "1"
+        }
+      ],
+      "version": 1
+    },
+    "q2": {
+      "question": "Which of the following best describes the function of respiration in living organisms according to the text?",
+      "options": [
+        "It supplies raw materials and energy sources for maintenance.",
+        "It releases usable energy from food.",
+        "It removes metabolic wastes from the body.",
+        "It distributes oxygen and digested nutrients throughout tissues."
+      ],
+      "answer": "It releases usable energy from food.",
+      "quote": "Nutrition supplies materials and energy sources; respiration releases usable energy from food; transport distributes substances; excretion removes metabolic wastes.",
+      "evidence": [
+        {
+          "topic": "respiration",
+          "quote": "Nutrition supplies materials and energy sources; respiration releases usable energy from food; transport distributes substances; excretion removes metabolic wastes."
+        }
+      ],
+      "marking_points": [
+        {
+          "criterion": "Identifies that respiration releases usable energy from food.",
+          "marks": "1"
+        }
+      ],
+      "version": 1
+    },
+    "q3": {
+      "question": "In the human circulatory system, double circulation involves blood passing through the heart twice in one complete circuit. How does this mechanism primarily benefit the organism's physiological needs?",
+      "answer": "It separates oxygen-rich and oxygen-poor blood to support efficient oxygen delivery.",
+      "quote": "In double circulation blood passes through the heart twice during one complete circuit: one pathway connects heart and lungs, the other connects heart and body. Separation of oxygen-rich and oxygen-poor blood supports efficient oxygen delivery.",
+      "evidence": [
+        {
+          "topic": "circulation",
+          "quote": "In double circulation blood passes through the heart twice during one complete circuit: one pathway connects heart and lungs, the other connects heart and body. Separation of oxygen-rich and oxygen-poor blood supports efficient oxygen delivery."
+        }
+      ],
+      "marking_points": [
+        {
+          "criterion": "Identifies that the separation of oxygenated and deoxygenated blood enables efficient oxygen delivery.",
+          "marks": "1"
+        }
+      ],
+      "options": [
+        "It allows blood to be pumped faster to the limbs to facilitate movement.",
+        "It separates oxygen-rich and oxygen-poor blood to support efficient oxygen delivery.",
+        "It ensures that nutrients are distributed faster than metabolic wastes are collected.",
+        "It increases the total volume of blood circulating through the body to prevent dehydration."
+      ],
+      "version": 1
+    },
+    "q4": {
+      "question": "Assertion (A): Plants frequently close their stomatal pores during periods of high environmental stress. Reason (R): Guard cells function to regulate the opening and closing of stomatal pores to maintain a balance between the requirement for gas exchange and the need to limit water loss.",
+      "options": [
+        "Both (A) and (R) are true and (R) is the correct explanation of (A).",
+        "Both (A) and (R) are true but (R) is not the correct explanation of (A).",
+        "(A) is true but (R) is false.",
+        "(A) is false but (R) is true."
+      ],
+      "answer": "Both (A) and (R) are true and (R) is the correct explanation of (A).",
+      "quote": "Guard cells control the opening and closing of stomata, balancing gas exchange with water loss.",
+      "evidence": [
+        {
+          "topic": "stomata",
+          "quote": "Guard cells control the opening and closing of stomata, balancing gas exchange with water loss."
+        },
+        {
+          "topic": "water loss",
+          "quote": "Guard cells control the opening and closing of stomata, balancing gas exchange with water loss."
+        }
+      ],
+      "marking_points": [
+        {
+          "criterion": "Identifies that the guard cells' function of balancing gas exchange and water loss explains why stomata close to prevent excessive water loss.",
+          "marks": "1"
+        }
+      ],
+      "version": 1
+    },
+    "q5": {
+      "question": "Match the biological structures in Column A with their respective functions or characteristics given in Column B based on the text.\n\nColumn A:\n1. Guard cells\n2. Villi\n3. Nephrons\n\nColumn B:\nA. Microscopic units in human kidneys that help form urine through filtration and selective reabsorption\n\nB. Control the opening and closing of stomata, balancing gas exchange with water loss\n\nC. Finger-like projections in the small intestine that increase absorption surface area",
+      "answer": "1 - B, 2 - C, 3 - A",
+      "quote": "Guard cells control the opening and closing of stomata, balancing gas exchange with water loss.",
+      "evidence": [
+        {
+          "topic": "life processes",
+          "quote": "Guard cells control the opening and closing of stomata, balancing gas exchange with water loss."
+        }
+      ],
+      "marking_points": [
+        {
+          "criterion": "Correctly matches Guard cells to their function of controlling stomatal opening and closing and balancing gas exchange with water loss",
+          "marks": "1"
+        },
+        {
+          "criterion": "Correctly matches Villi to increasing the absorption surface area in the small intestine",
+          "marks": "1"
+        },
+        {
+          "criterion": "Correctly matches Nephrons to their role in filtering blood and forming urine in human kidneys",
+          "marks": "1"
+        }
+      ],
+      "version": 1
+    },
+    "q6": {
+      "status": "success",
+      "question": "Compare plant transport and human circulation by explaining how substances are moved in each system, specifically detailing the role of xylem or phloem in plants and the role of the heart or blood vessels in humans.",
+      "answer": "In plants, transport is carried out by xylem, which carries water and dissolved minerals from roots toward other parts, and phloem, which transports sugars made in leaves to other parts in different directions depending on sources and sinks. In contrast, human circulation involves the heart pumping blood through a network of arteries, veins, and capillaries, where arteries carry blood away from the heart, veins carry it toward the heart, and capillaries allow exchange with tissues via double circulation.",
+      "quote": "Xylem carries water and dissolved minerals from roots toward other parts. Water loss through leaves contributes to an upward pull. Phloem transports sugars made in leaves to other parts where they are needed or stored.",
+      "evidence": [
+        {
+          "topic": "plant transport",
+          "quote": "Xylem carries water and dissolved minerals from roots toward other parts. Water loss through leaves contributes to an upward pull. Phloem transports sugars made in leaves to other parts where they are needed or stored."
+        },
+        {
+          "topic": "human circulation",
+          "quote": "The heart pumps blood through arteries, veins and capillaries. Arteries carry blood away from the heart; veins carry it towards the heart. Capillaries allow exchange with tissues."
+        }
+      ],
+      "marking_points": [
+        {
+          "criterion": "Describes the function and direction of xylem and phloem in plant transport",
+          "marks": "1"
+        },
+        {
+          "criterion": "Describes the role of the heart and blood vessels (arteries, veins, capillaries) in human circulation",
+          "marks": "1"
+        },
+        {
+          "criterion": "Compares both systems by highlighting their specific mechanisms of distributing substances throughout the organism",
+          "marks": "1"
+        }
+      ],
+      "version": 1
+    },
+    "q7": {
+      "question": "Explain the sequential processes of human digestion and how nutrient absorption is subsequently achieved in the digestive tract.",
+      "answer": "Digestion starts in the mouth with saliva beginning starch digestion, and continues with stomach secretions of acid and digestive enzymes. Bile from the liver breaks down large fat droplets, while pancreatic and intestinal enzymes further assist digestion. Following this, the small intestine absorbs the digested nutrients through its villi, which increase the absorption surface area.",
+      "quote": "Saliva begins starch digestion. Muscular contractions move food along the gut. The stomach secretes acid and digestive enzymes, while mucus protects its lining. Bile produced by the liver helps break large fat droplets into smaller ones; pancreatic and intestinal enzymes assist digestion.",
+      "evidence": [
+        {
+          "topic": "digestion",
+          "quote": "Saliva begins starch digestion. Muscular contractions move food along the gut. The stomach secretes acid and digestive enzymes, while mucus protects its lining. Bile produced by the liver helps break large fat droplets into smaller ones; pancreatic and intestinal enzymes assist digestion."
+        },
+        {
+          "topic": "nutrient absorption",
+          "quote": "The small intestine absorbs digested nutrients through villi, which increase absorption surface area."
+        }
+      ],
+      "marking_points": [
+        {
+          "criterion": "Describes the breakdown of food via saliva, stomach secretions, bile, and pancreatic or intestinal enzymes.",
+          "marks": "2"
+        },
+        {
+          "criterion": "Explains how digested nutrients are absorbed in the small intestine through villi providing an increased surface area.",
+          "marks": "1"
+        }
+      ],
+      "version": 1
+    },
+    "q8": {
+      "question": "Case: A mountaineer is climbing at high altitude where oxygen levels are low. Their circulatory system is working to deliver available oxygen to their cells, while their muscle cells are adjusting their internal metabolism to continue functioning despite the limited oxygen supply. Using the principles of respiration and human circulation, explain: (1) How the anatomical features of the lungs and the heart facilitate the efficient movement of oxygen into the blood and its delivery to systemic tissues, and (2) What metabolic shift occurs in the muscles if the oxygen demand remains unmet by the circulatory system.",
+      "answer": "1. The lungs contain alveoli with thin walls, a rich blood supply, and a large surface area for gas exchange, while double circulation allows blood to pass through the heart twice, separating oxygen-rich and oxygen-poor blood to support efficient oxygen delivery. 2. When oxygen is insufficient, muscles shift to anaerobic pathways which release less energy and result in the formation of lactic acid.",
+      "quote": "In the human circulatory system, double circulation involves blood passing through the heart twice in one complete circuit. How does this mechanism primarily benefit the organism's physiological needs?",
+      "evidence": [
+        {
+          "topic": "respiration",
+          "quote": "Aerobic respiration uses oxygen and produces carbon dioxide and water; anaerobic pathways operate without oxygen and release less energy. Yeast can produce ethanol and carbon dioxide anaerobically; working muscles may form lactic acid when oxygen is insufficient."
+        },
+        {
+          "topic": "human circulation",
+          "quote": "In humans, the lungs contain many alveoli with thin walls, a rich blood supply and a large surface area, supporting gas exchange. ... In double circulation blood passes through the heart twice during one complete circuit: one pathway connects heart and lungs, the other connects heart and body. Separation of oxygen-rich and oxygen-poor blood supports efficient oxygen delivery."
+        }
+      ],
+      "marking_points": [
+        {
+          "criterion": "Identifies the role of alveoli (thin walls, large surface area) in gas exchange.",
+          "marks": "1"
+        },
+        {
+          "criterion": "Explains how double circulation/separation of blood supports efficient oxygen delivery.",
+          "marks": "2"
+        },
+        {
+          "criterion": "Explains that anaerobic pathways release less energy when oxygen is insufficient.",
+          "marks": "1"
+        },
+        {
+          "criterion": "Identifies the formation of lactic acid in muscles during oxygen insufficiency.",
+          "marks": "1"
+        }
+      ]
+    },
+    "q9": {
+      "question": "Explain how the human excretory system operates to process blood and form urine, detailing the roles of the kidneys and their microscopic units, and distinguish this metabolic process from the removal of undigested food from the digestive tract.",
+      "answer": "Human kidneys filter blood, and microscopic units called nephrons help form urine through filtration and selective reabsorption. Urine then passes from the kidneys through ureters to the urinary bladder and leaves through the urethra. This process of excreting metabolic wastes is distinct from egestion, which is the removal of undigested food from the digestive tract.",
+      "quote": "Human kidneys filter blood; microscopic units called nephrons help form urine through filtration and selective reabsorption. Urine passes from the kidneys through ureters to the urinary bladder and leaves through the urethra. Plants can store some waste in vacuoles, leaves, gums or resins, or release some wastes into surrounding soil. Removal of undigested food from the digestive tract is egestion, distinct from excretion of metabolic wastes.",
+      "evidence": [
+        {
+          "topic": "excretion",
+          "quote": "Human kidneys filter blood; microscopic units called nephrons help form urine through filtration and selective reabsorption. Urine passes from the kidneys through ureters to the urinary bladder and leaves through the urethra. Plants can store some waste in vacuoles, leaves, gums or resins, or release some wastes into surrounding soil. Removal of undigested food from the digestive tract is egestion, distinct from excretion of metabolic wastes."
+        },
+        {
+          "topic": "nephron",
+          "quote": "Human kidneys filter blood; microscopic units called nephrons help form urine through filtration and selective reabsorption."
+        }
+      ],
+      "marking_points": [
+        {
+          "criterion": "Explains that human kidneys filter blood to initiate the process.",
+          "marks": "1"
+        },
+        {
+          "criterion": "Identifies that microscopic units called nephrons help form urine through filtration and selective reabsorption.",
+          "marks": "2"
+        },
+        {
+          "criterion": "Describes the pathway of urine from the kidneys through the ureters and urinary bladder to the urethra.",
+          "marks": "2"
+        },
+        {
+          "criterion": "Distinguishes the excretion of metabolic wastes from the egestion (removal of undigested food from the digestive tract).",
+          "marks": "1"
+        }
+      ],
+      "version": 1
+    },
+    "q10": {
+      "question": "Analyze how photosynthesis and plant transport systems operate together to ensure the survival of a plant. In your explanation, detail how raw materials absorbed from the environment are delivered for photosynthesis, how the resultant products are distributed, and how water loss from leaves dynamically affects the transport mechanism.",
+      "answer": "Photosynthesis and plant transport systems are deeply integrated. Green plants capture light energy using chlorophyll to manufacture carbohydrates from carbon dioxide and water. To sustain this process, roots absorb water and minerals from the soil, which are then carried upward by xylem tissue to other parts of the plant. Additionally, water loss through leaves generates an upward pull that assists this transport. Once sugars are synthesized in the leaves via photosynthesis, phloem transports them to other parts of the plant where they are needed or stored, with movement occurring in different directions depending on sources and sinks.",
+      "quote": "Green plants and certain other autotrophs make carbohydrates from carbon dioxide and water using light energy captured by chlorophyll.",
+      "evidence": [
+        {
+          "topic": "photosynthesis",
+          "quote": "Green plants and certain other autotrophs make carbohydrates from carbon dioxide and water using light energy captured by chlorophyll."
+        },
+        {
+          "topic": "plant transport",
+          "quote": "Xylem carries water and dissolved minerals from roots toward other parts. Water loss through leaves contributes to an upward pull. Phloem transports sugars made in leaves to other parts where they are needed or stored. The movement of food through phloem can occur in different directions, depending on sources and sinks."
+        }
+      ],
+      "marking_points": [
+        {
+          "criterion": "Describes the role of photosynthesis in manufacturing carbohydrates from carbon dioxide and water using light energy.",
+          "marks": "1"
+        },
+        {
+          "criterion": "Explains how xylem carries water and dissolved minerals absorbed by roots toward other parts of the plant.",
+          "marks": "1"
+        },
+        {
+          "criterion": "Identifies the contribution of water loss through leaves in creating an upward pull.",
+          "marks": "1"
+        },
+        {
+          "criterion": "Explains how phloem transports synthesized sugars to other parts where they are needed or stored.",
+          "marks": "2"
+        },
+        {
+          "criterion": "Notes that the direction of movement in the phloem depends on sources and sinks.",
+          "marks": "1"
+        }
+      ],
+      "version": 1
+    }
+  },
+  "generation": {
+    "q1": {
+      "status": "code_checked",
+      "attempts": 1,
+      "errors": [],
+      "model": "gemini-3.5-flash-lite"
+    },
+    "q2": {
+      "status": "code_checked",
+      "attempts": 1,
+      "errors": [],
+      "model": "gemini-3.5-flash-lite"
+    },
+    "q3": {
+      "status": "code_checked",
+      "attempts": 1,
+      "errors": [],
+      "model": "gemini-3.1-flash-lite"
+    },
+    "q4": {
+      "status": "code_checked",
+      "attempts": 1,
+      "errors": [],
+      "model": "gemini-3.1-flash-lite"
+    },
+    "q5": {
+      "status": "code_checked",
+      "attempts": 1,
+      "errors": [],
+      "model": "gemini-3.5-flash-lite"
+    },
+    "q6": {
+      "status": "code_checked",
+      "attempts": 1,
+      "errors": [],
+      "model": "gemini-3.5-flash-lite"
+    },
+    "q7": {
+      "status": "code_checked",
+      "attempts": 2,
+      "errors": [],
+      "model": "gemini-3.5-flash-lite"
+    },
+    "q8": {
+      "status": "unverified",
+      "attempts": 2,
+      "errors": [
+        "quote does not occur in assigned source",
+        "evidence quote does not occur in assigned source",
+        "quote must match the first evidence passage"
+      ],
+      "model": "gemini-3.1-flash-lite"
+    },
+    "q9": {
+      "status": "code_checked",
+      "attempts": 1,
+      "errors": [],
+      "model": "gemini-3.5-flash-lite"
+    },
+    "q10": {
+      "status": "code_checked",
+      "attempts": 2,
+      "errors": [],
+      "model": "gemini-3.5-flash-lite"
+    }
+  },
+  "review": {
+    "slot_count": 10,
+    "total_marks": "30",
+    "bloom_quotas": {
+      "remember": 1,
+      "understand": 3,
+      "apply": 2,
+      "analyze": 4,
+      "evaluate": 0
+    },
+    "items": [
+      {
+        "slot_id": "q1",
+        "errors": [],
+        "status": "needs_review"
+      },
+      {
+        "slot_id": "q2",
+        "errors": [],
+        "status": "needs_review"
+      },
+      {
+        "slot_id": "q3",
+        "errors": [],
+        "status": "needs_review"
+      },
+      {
+        "slot_id": "q4",
+        "errors": [],
+        "status": "needs_review"
+      },
+      {
+        "slot_id": "q5",
+        "errors": [],
+        "status": "needs_review"
+      },
+      {
+        "slot_id": "q6",
+        "errors": [],
+        "status": "needs_review"
+      },
+      {
+        "slot_id": "q7",
+        "errors": [],
+        "status": "needs_review"
+      },
+      {
+        "slot_id": "q8",
+        "errors": [
+          "quote does not occur in assigned source",
+          "evidence quote does not occur in assigned source",
+          "quote must match the first evidence passage"
+        ],
+        "status": "needs_review"
+      },
+      {
+        "slot_id": "q9",
+        "errors": [],
+        "status": "needs_review"
+      },
+      {
+        "slot_id": "q10",
+        "errors": [],
+        "status": "needs_review"
+      }
+    ],
+    "source_coverage": [
+      {
+        "source_id": "life-processes",
+        "planned_slots": 10,
+        "structurally_valid_items": 9,
+        "approved_items": 0
+      }
+    ],
+    "duplicate_question_slots": [],
+    "unexpected_item_ids": [],
+    "paper_errors": [],
+    "ready_for_paper_review": false,
+    "paper_approved": false
+  }
+}

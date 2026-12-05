@@ -1,0 +1,11 @@
+{
+  "plan": {
+    "total_marks": "3",
+    "bloom_weights": {"remember": "0.5", "understand": "0.5", "apply": "0", "analyze": "0", "evaluate": "0"},
+    "sources": [{"id": "plants", "text": "Plants use light to make food. Roots take up water from the soil."}],
+    "slots": [
+      {"id": "s1", "type": "mcq", "marks": "1", "bloom": "remember", "source_id": "plants"},
+      {"id": "s2", "type": "short_answer", "marks": "2", "bloom": "understand", "source_id": "plants"}
+    ]
+  }
+}

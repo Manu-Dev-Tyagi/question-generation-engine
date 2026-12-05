@@ -1,0 +1,34 @@
+{
+  "item": {
+    "question": "Assertion (A): Guard cells regulate the opening and closing of stomata in plant leaves.\nReason (R): The movement of guard cells is necessary to balance gas exchange with water loss.",
+    "answer": "Both (A) and (R) are true and (R) is the correct explanation of (A).",
+    "quote": "Guard cells control the opening and closing of stomata, balancing gas exchange with water loss.",
+    "evidence": [
+      {
+        "topic": "stomata",
+        "quote": "Guard cells control the opening and closing of stomata, balancing gas exchange with water loss."
+      },
+      {
+        "topic": "water loss",
+        "quote": "Guard cells control the opening and closing of stomata, balancing gas exchange with water loss."
+      }
+    ],
+    "marking_points": [
+      {
+        "criterion": "Correctly identifies that both the assertion and reason are true statements directly supported by the text, and the reason explains the purpose of the stomatal control mechanism.",
+        "marks": "1"
+      }
+    ],
+    "options": [
+      "Both (A) and (R) are true and (R) is the correct explanation of (A).",
+      "Both (A) and (R) are true but (R) is not the correct explanation of (A).",
+      "(A) is true but (R) is false.",
+      "(A) is false but (R) is true."
+    ]
+  },
+  "repair_metadata": {
+    "kind": "embedded_options",
+    "original_question": "Assertion (A): Guard cells regulate the opening and closing of stomata in plant leaves.\nReason (R): The movement of guard cells is necessary to balance gas exchange with water loss.\n\nOptions:\n(a) Both (A) and (R) are true and (R) is the correct explanation of (A).\n(b) Both (A) and (R) are true but (R) is not the correct explanation of (A).\n(c) (A) is true but (R) is false.\n(d) (A) is false but (R) is true.",
+    "original_answer": "(a) Both (A) and (R) are true and (R) is the correct explanation of (A)."
+  }
+}

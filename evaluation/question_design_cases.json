@@ -1,0 +1,60 @@
+{
+  "description": "Synthetic smoke-test cases, not a teacher-reviewed benchmark. Review semantic quality manually.",
+  "cases": [
+    {
+      "id": "math_numerical",
+      "source": "A quadratic equation ax² + bx + c = 0 has roots x = (-b ± √(b² − 4ac))/(2a) when a is nonzero. The discriminant D = b² − 4ac indicates two distinct real roots if D > 0, one repeated real root if D = 0, and no real roots if D < 0. The equation x² − 5x + 6 = 0 has roots 2 and 3.",
+      "topics": ["quadratic roots", "discriminant"],
+      "format": "numerical", "type": "short_answer", "skill": "calculate", "style": "multi_step", "marks": 3, "difficulty": "medium",
+      "review": "Check every calculation, that both topics are needed, and the requested marks fit the steps."
+    },
+    {
+      "id": "math_blank",
+      "source": "A quadratic equation ax² + bx + c = 0 has discriminant D = b² − 4ac. If D = 0, the equation has one repeated real root.",
+      "topics": ["discriminant"], "format": "fill_blank", "type": "short_answer", "skill": "recall", "style": "direct", "marks": 1, "difficulty": "easy",
+      "review": "Check that the blank has an unambiguous correct answer."
+    },
+    {
+      "id": "civics_assertion",
+      "source": "In a democracy, elected representatives make laws and are accountable to citizens. Separation of powers divides responsibilities among the legislature, executive, and judiciary. The legislature makes laws, the executive implements laws, and the judiciary interprets laws. An independent judiciary can review whether government actions comply with the constitution.",
+      "topics": ["judiciary", "constitution"], "format": "assertion_reason", "type": "mcq", "skill": "explain", "style": "source", "marks": 1, "difficulty": "medium",
+      "review": "Check assertion and reason independently for truth and whether the reason explains the assertion; verify exactly one option."
+    },
+    {
+      "id": "civics_case",
+      "source": "Local government makes decisions on services such as waste collection and local roads. Citizens can attend public meetings and petition representatives. Transparency makes government decisions and spending visible, enabling public scrutiny. Accountability means officials explain decisions and can face consequences for misconduct.",
+      "topics": ["citizen participation", "accountability"], "format": "case_based", "type": "short_answer", "skill": "apply", "style": "scenario", "marks": 3, "difficulty": "medium",
+      "review": "Check the scenario is clearly labelled hypothetical and solvable from the source, and both topics matter."
+    },
+    {
+      "id": "civics_matching",
+      "source": "The legislature makes laws, the executive implements laws, and the judiciary interprets laws and settles disputes.",
+      "topics": ["separation of powers"], "format": "matching", "type": "short_answer", "skill": "recall", "style": "direct", "marks": 3, "difficulty": "easy",
+      "review": "Check the columns are complete, have unambiguous matches, and the key is correct."
+    },
+    {
+      "id": "science_mcq",
+      "source": "Plants use sunlight, carbon dioxide, and water to make carbohydrates through photosynthesis. Chlorophyll absorbs light energy. Carbon dioxide enters leaves through stomata, which can close to reduce water loss.",
+      "topics": ["photosynthesis"], "format": "mcq", "type": "mcq", "skill": "explain", "style": "direct", "marks": 1, "difficulty": "easy",
+      "review": "Check the keyed option is correct, distractors are distinct, and only one option is defensible."
+    },
+    {
+      "id": "science_very_short",
+      "source": "Chlorophyll absorbs light energy. Carbon dioxide enters leaves through stomata, which can close to reduce water loss.",
+      "topics": ["stomata"], "format": "very_short_answer", "type": "short_answer", "skill": "recall", "style": "direct", "marks": 1, "difficulty": "easy",
+      "review": "Check the answer is brief, specific, and supported."
+    },
+    {
+      "id": "science_short",
+      "source": "Carbon dioxide enters leaves through stomata, which can close to reduce water loss. Roots take up water from the soil.",
+      "topics": ["stomata", "water loss"], "format": "short_answer", "type": "short_answer", "skill": "explain", "style": "source", "marks": 2, "difficulty": "medium",
+      "review": "Check the answer connects both requested topics and fits two marks."
+    },
+    {
+      "id": "science_long",
+      "source": "Plants use sunlight, carbon dioxide, and water to make carbohydrates through photosynthesis. Chlorophyll absorbs light energy. Carbon dioxide enters leaves through stomata, which can close to reduce water loss. Roots take up water from the soil.",
+      "topics": ["photosynthesis", "stomata", "water uptake"], "format": "long_answer", "type": "short_answer", "skill": "explain", "style": "multi_step", "marks": 4, "difficulty": "hard",
+      "review": "Check that all topics are needed and the limited source supports enough distinct marking points."
+    }
+  ]
+}
