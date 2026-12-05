@@ -19,7 +19,10 @@ export async function POST(request: Request): Promise<Response> {
   const remote=process.env.MCP_PUBLIC_ENABLED === "true" && config && hostHeader === new URL(config.resource).host;
   if (!local && !remote) return new Response("Not found",{status:404});
   const expectedOrigin=local ? `${incoming.protocol}//${hostHeader}` : new URL(config!.resource).origin;
-  if (origin && origin !== expectedOrigin) return new Response("Forbidden",{status:403});
+  if (origin && origin !== expectedOrigin) {
+    console.warn("MCP authentication rejected:", "origin_mismatch");
+    return new Response("Forbidden",{status:403});
+  }
   if (!local && config) {
     const url=process.env.SUPABASE_URL, key=process.env.SUPABASE_PUBLISHABLE_KEY;
     if (!url || !key || !/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)) return new Response("Authentication unavailable",{status:503});
@@ -31,7 +34,10 @@ export async function POST(request: Request): Promise<Response> {
     if (!valid) return new Response("Unauthorized",{status:401,headers:{"WWW-Authenticate":`Bearer resource_metadata="${config.metadata}"`,"Cache-Control":"no-store"}});
   }
   const auth=await requestAuth(request);
-  if (auth !== "authenticated") return new Response(auth === "unavailable" ? "Authentication unavailable" : "Unauthorized",{status:auth === "unavailable" ? 503 : 401});
+  if (auth !== "authenticated") {
+    console.warn("MCP authentication rejected:", auth === "unavailable" ? "user_check_unavailable" : "user_check_failed");
+    return new Response(auth === "unavailable" ? "Authentication unavailable" : "Unauthorized",{status:auth === "unavailable" ? 503 : 401});
+  }
   const server=createQuestionStudioMcpServer(request.headers.get("authorization"));
   const transport=new WebStandardStreamableHTTPServerTransport({sessionIdGenerator:undefined,enableJsonResponse:true,maxRequestBodySize:1_050_000});
   try { await server.connect(transport); return await transport.handleRequest(request); }
