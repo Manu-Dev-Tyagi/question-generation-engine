@@ -5,6 +5,9 @@ import { z } from "zod";
 import { reviewPaperDraft } from "./mcp-review";
 import { handlePaperRequest } from "./paper-api";
 import { POST as generateQuestion } from "../app/api/generate/route";
+import { buildMcpDraft } from "./mcp-plan";
+import { parsePortalDraft } from "./draft";
+import { FORMATS } from "./question-design";
 
 const reviewInput = { draft_json: z.string().max(1_000_000).describe("Question Studio draft JSON. Input is processed without saving.") };
 const output = {
@@ -30,7 +33,7 @@ export function withoutModelApprovals(draftJson:string):unknown {
 }
 
 /** Read-only tools operate on caller-supplied drafts and do not access stored user data. */
-export function createQuestionStudioMcpServer(authorization?: string | null): McpServer {
+export function createQuestionStudioMcpServer(authorization?: string | null, generate: typeof generateQuestion = generateQuestion, papers: typeof handlePaperRequest = handlePaperRequest): McpServer {
   const server = new McpServer({name:"question-studio",version:"0.1.0"});
   server.registerResource("paper-review-view", "ui://question-studio/paper-review.html", {
     title:"Question Studio paper review", mimeType:"text/html;profile=mcp-app",
@@ -54,16 +57,92 @@ export function createQuestionStudioMcpServer(authorization?: string | null): Mc
   if (authorization) {
     const paperId=z.string().uuid().describe("A paper ID returned by list_saved_papers.");
     const savedDraft=z.string().max(1_000_000).describe("A complete Question Studio draft JSON. Stored under the signed-in teacher's account.");
-    async function paperCall(method:string, id?:string, body?:unknown) {
+    async function paperRequest(method:string, id?:string, body?:unknown) {
       const request=new Request(`http://localhost/api/papers${id ? `/${id}` : ""}`, {
         method, headers:{authorization:authorization!,"content-type":"application/json"},
         ...(body === undefined ? {} : {body:JSON.stringify(body)}),
       });
-      const response=await handlePaperRequest(request,id);
-      const value=await response.json();
+      const response=await papers(request,id);
+      const value=await response.json() as Record<string,unknown>;
+      return {response,value};
+    }
+    async function paperCall(method:string, id?:string, body?:unknown) {
+      const {response,value}=await paperRequest(method,id,body);
       if (!response.ok) return {isError:true,content:[{type:"text" as const,text:JSON.stringify(value)}]};
       return {content:[{type:"text" as const,text:JSON.stringify(value)}]};
     }
+    const planSchema={
+        title:z.string().min(1).max(200),subject:z.string().min(1).max(100),grade:z.string().min(1).max(100),board:z.string().max(100).optional(),
+        total_marks:z.number().int().positive(),
+        sources:z.array(z.object({title:z.string().max(200),text:z.string().min(1).max(20000)})).min(1).max(10),
+        questions:z.array(z.object({topics:z.array(z.string().min(1).max(200)).min(1).max(5),format:z.enum(FORMATS),marks:z.number().int().min(1).max(10),bloom:z.enum(["remember","understand","apply","analyze","evaluate"]),difficulty:z.enum(["easy","medium","hard"])})).min(1).max(20),
+    };
+    server.registerTool("create_paper_plan", {
+      title:"Create a paper plan",
+      description:"Build a valid, unapproved Question Studio draft from teacher-supplied source text and question specifications. Save the returned draft_json with save_paper_draft. AI-written notes are not textbook evidence.",
+      inputSchema:planSchema,
+      annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false},
+    },async input=>{
+      try {
+        const draft=buildMcpDraft(input);
+        return {content:[{type:"text" as const,text:JSON.stringify({draft_json:JSON.stringify(draft),message:"Plan created; questions remain unapproved and the draft has not been saved."})}]};
+      } catch(error) {return {isError:true,content:[{type:"text" as const,text:error instanceof Error ? error.message : "Invalid paper plan."}]};}
+    });
+    server.registerTool("create_saved_paper_plan", {
+      title:"Create and save a paper plan",
+      description:"Create and save an unapproved paper plan for the signed-in teacher. Use the returned paper ID and revision with generate_saved_question. Source text must be identified honestly; AI-written notes are not textbook excerpts.",
+      inputSchema:planSchema,
+      annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:false,openWorldHint:false},
+    },async input=>{
+      try {return await paperCall("POST",undefined,{draft:buildMcpDraft(input)});}
+      catch(error) {return {isError:true,content:[{type:"text" as const,text:error instanceof Error ? error.message : "Invalid paper plan."}]};}
+    });
+    async function generateDraftQuestion(draft_json:string, question_id:string) {
+        const clean=withoutModelApprovals(draft_json) as {items:Record<string,unknown>};
+        const draft=parsePortalDraft(JSON.stringify(clean));
+        const slot=draft.slots.find(item=>item.id===question_id);
+        if (!slot) throw new Error(`Question slot ${question_id} was not found.`);
+        const others=draft.slots.filter(item=>item.id!==question_id && draft.items[item.id]).map(item=>({
+          question:draft.items[item.id].question,topics:item.topics,answer:draft.items[item.id].answer,quote:draft.items[item.id].quote,
+        }));
+        const request=new Request("http://localhost/api/generate",{method:"POST",headers:{authorization:authorization!,origin:"http://localhost","content-type":"application/json"},body:JSON.stringify({
+          source:draft.source,sources:draft.sources,source_id:"source-1",source_ids:slot.source_ids,
+          existing_questions:others,topics:slot.topics,type:slot.type,format:slot.format ?? slot.type,bloom:slot.bloom,
+          difficulty:slot.difficulty,skill:slot.skill,style:slot.style,marks:slot.marks,subject:draft.subject,grade:draft.grade,board:draft.board,
+        })});
+        const response=await generate(request);
+        const value=await response.json() as Record<string,unknown>;
+        if (!response.ok) throw new Error(typeof value.error === "string" ? value.error : "Generation failed. Existing draft is unchanged.");
+        clean.items[question_id]={...value,version:(draft.items[question_id]?.version ?? 0)+1};
+        parsePortalDraft(JSON.stringify(clean));
+        return clean;
+    }
+    server.registerTool("generate_planned_question", {
+      title:"Generate one planned question",
+      description:"Generate or regenerate a specific slot in a draft from create_paper_plan or get_saved_paper. Returns updated draft_json; save separately. Other questions are preserved and generated content is not teacher-approved.",
+      inputSchema:{draft_json:savedDraft,question_id:z.string().min(1).max(80)},
+      annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:false,openWorldHint:true},
+    },async({draft_json,question_id})=>{
+      try {
+        const clean=await generateDraftQuestion(draft_json,question_id);
+        return {content:[{type:"text" as const,text:JSON.stringify({question_id,draft_json:JSON.stringify(clean),message:"Question generated; save the draft and request teacher review."})}]};
+      } catch(error) {return {isError:true,content:[{type:"text" as const,text:error instanceof Error ? error.message : "Invalid paper draft."}]};}
+    });
+    server.registerTool("generate_saved_question", {
+      title:"Generate and save one question",
+      description:"Generate one question in an existing saved paper and save it using the expected revision. On a conflict reload the paper; on failure the stored draft remains unchanged. Review flags are cleared and teacher review is required.",
+      inputSchema:{paper_id:paperId,expected_revision:z.number().int().positive(),question_id:z.string().min(1).max(80)},
+      annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:false,openWorldHint:true},
+    },async({paper_id,expected_revision,question_id})=>{
+      try {
+        const fetched=await paperRequest("GET",paper_id);
+        if (!fetched.response.ok) return {isError:true,content:[{type:"text" as const,text:JSON.stringify(fetched.value)}]};
+        const paper=fetched.value.paper as {revision:number;draft:unknown};
+        if (paper.revision!==expected_revision) throw new Error("Paper changed or is unavailable. Reload before generating.");
+        const clean=await generateDraftQuestion(JSON.stringify(paper.draft),question_id);
+        return await paperCall("PUT",paper_id,{draft:clean,expectedRevision:expected_revision});
+      } catch(error) {return {isError:true,content:[{type:"text" as const,text:error instanceof Error ? error.message : "Generation failed; saved draft is unchanged."}]};}
+    });
     server.registerTool("generate_question", {
       title:"Generate a question draft",
       description:"Generate one source-grounded question through the same server guardrails as the teacher portal. Supply existing_questions to check for repetition. Return value is an unapproved draft; saving it is a separate action.",
@@ -84,7 +163,7 @@ export function createQuestionStudioMcpServer(authorization?: string | null): Mc
       annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:false,openWorldHint:true},
     },async input=>{
       const request=new Request("http://localhost/api/generate",{method:"POST",headers:{authorization:authorization!,origin:"http://localhost","content-type":"application/json"},body:JSON.stringify(input)});
-      const response=await generateQuestion(request);const value=await response.json();
+      const response=await generate(request);const value=await response.json();
       return {...(!response.ok ? {isError:true} : {}),content:[{type:"text" as const,text:JSON.stringify(value)}]};
     });
     server.registerTool("list_saved_papers",{title:"List saved papers",description:"List up to 50 papers belonging to the signed-in teacher.",inputSchema:{},annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false}},async()=>paperCall("GET"));
