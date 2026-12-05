@@ -52,3 +52,18 @@ test("flags answer-length clues and sparsely described high-mark extended respon
   const codes = inspectPaperQuality(slots,items).map(f=>f.code);
   assert.ok(codes.includes("choice_length")); assert.ok(codes.includes("extended_marks"));
 });
+
+
+test("warns about repeated question wording while allowing related questions", () => {
+  const slots = [slot("q1"), slot("q2"), slot("q3"), slot("q4")];
+  const items = {
+    q1: item("Explain the role of light in photosynthesis."),
+    q2: item("  EXPLAIN the role of light\n in photosynthesis.  "),
+    q3: item("Explain the role of water in photosynthesis."),
+    q4: item(""),
+  };
+  const duplicates = inspectPaperQuality(slots, items).filter(f => f.code === "duplicate_question");
+  assert.equal(duplicates.length, 1);
+  assert.equal(duplicates[0].questionId, "q2");
+  assert.match(duplicates[0].message, /Question 2.*Question 1/);
+});

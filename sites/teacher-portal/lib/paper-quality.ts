@@ -8,6 +8,7 @@ export function inspectPaperQuality(slots: readonly QualitySlot[], items: Record
   const findings: QualityFinding[] = [];
   const add = (code: string, message: string, questionId?: string) => findings.push({ code, message, ...(questionId ? { questionId } : {}) });
   const choicePositions = [0, 0, 0, 0];
+  const seenQuestions = new Map<string, number>();
   const missing = slots.filter(slot => !items[slot.id]?.question?.trim());
   if (missing.length) add("missing_drafts", `${missing.length} planned question${missing.length === 1 ? " has" : "s have"} no draft. Coverage is incomplete.`);
   for (const [index, slot] of slots.entries()) {
@@ -16,6 +17,15 @@ export function inspectPaperQuality(slots: readonly QualitySlot[], items: Record
     const question = item.question.toLowerCase();
     const answer = (item.answer ?? "").trim();
     const name = `Question ${index + 1}`;
+    // Exact wording can be intentional (for example, different choices), so this
+    // is a review warning rather than an automatic rejection.
+    const normalizedQuestion = item.question.normalize("NFKC").trim().replace(/\s+/gu, " ").toLocaleLowerCase();
+    const previousIndex = seenQuestions.get(normalizedQuestion);
+    if (previousIndex !== undefined) {
+      add("duplicate_question", `${name} repeats the wording of Question ${previousIndex + 1}. Check whether both are needed.`, slot.id);
+    } else {
+      seenQuestions.set(normalizedQuestion, index);
+    }
     if (Array.isArray(item.options) && item.options.length === 4) {
       const match = item.options.findIndex(option => option.trim() && option.trim() === answer);
       if (match >= 0) {

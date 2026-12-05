@@ -11,3 +11,10 @@ test("review is version specific and final paper remains unchecked",()=>{const i
 test("rejects invalid evidence and multiple choice answers",()=>{const bad={...item,answer:"Unknown",evidence:[{topic:"plants",quote:"fabricated",source_id:"source-1"}]};const issues=inspectPaperPreflight(source,[{id:"source-1",text:source}],[slot],{q1:bad},1);assert.equal(issues.filter(i=>i.severity==="blocker").length,2);});
 
 test("legacy questions without a valid quote cannot appear structurally ready",()=>{const legacy={...item,quote:"missing",evidence:undefined,marking_points:undefined};const issues=inspectPaperPreflight(source,[{id:"source-1",text:source}],[slot],{q1:legacy},1);assert.ok(issues.some(i=>i.severity==="blocker"&&i.message.includes("exact source excerpt")));assert.ok(issues.some(i=>i.severity==="unchecked"&&i.message.includes("Structured evidence")));});
+
+
+test("preflight surfaces repeated wording as an editable warning",()=>{
+  const slots=[slot,{...slot,id:"q2"}];
+  const issues=inspectPaperPreflight(source,[{id:"source-1",text:source}],slots,{q1:item,q2:{...item,question:" WHAT do plants use? "}},2);
+  assert.ok(issues.some(i=>i.severity==="warning"&&i.questionId==="q2"&&i.message.includes("Question 1")));
+});
