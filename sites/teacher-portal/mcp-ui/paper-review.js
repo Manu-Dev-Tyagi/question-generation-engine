@@ -1,42 +1,36 @@
-// Model and user supplied content is always rendered as text.
+// All model and user content is rendered as text.
 import { App } from '@modelcontextprotocol/ext-apps';
-const app = new App({name:'Question Studio paper review',version:'0.2.0'},{});
-const summary=document.querySelector('#summary'), findings=document.querySelector('#findings'), questions=document.querySelector('#questions'), status=document.querySelector('#status');
-let paper=null, saved=null, working=false;
-function node(tag,value,className){const el=document.createElement(tag);if(value!==undefined)el.textContent=String(value);if(className)el.className=className;return el;}
-function responseJSON(result){if(result?.isError)throw new Error('The save failed or the paper changed. Reload it before retrying.');const text=result?.content?.find(part=>part.type==='text')?.text;if(!text)throw new Error('The server returned no paper.');return JSON.parse(text);}
+const app=new App({name:'Question Studio paper review',version:'0.3.0'},{});
+const $=s=>document.querySelector(s),summary=$('#summary'),findings=$('#findings'),questions=$('#questions'),status=$('#status'),select=$('#question-select');
+let paper=null,saved=null,working=false,selected=0;
+function node(tag,value,className){const el=document.createElement(tag);if(value!==undefined)el.textContent=String(value);if(className)el.className=className;return el}
+function responseJSON(result){if(result?.isError){let message='The save failed or the paper changed. Reload it before retrying.';try{message=JSON.parse(result.content?.[0]?.text)?.error||message}catch{}throw new Error(message)}const text=result?.content?.find(part=>part.type==='text')?.text;if(!text)throw new Error('The server returned no paper.');return JSON.parse(text)}
+function showView(view){$('#question-view').hidden=view!=='questions';$('#findings-view').hidden=view!=='findings';$('#questions-tab').setAttribute('aria-pressed',String(view==='questions'));$('#findings-tab').setAttribute('aria-pressed',String(view==='findings'))}
+$('#questions-tab').addEventListener('click',()=>showView('questions'));$('#findings-tab').addEventListener('click',()=>showView('findings'));
 function renderFindings(data){
- if(!data||!Array.isArray(data.findings)){findings.replaceChildren(node('p','Checks are unavailable.','hint'));return;}
+ if(!data||!Array.isArray(data.findings)){findings.replaceChildren(node('p','Checks are unavailable.','hint'));return}
  summary.textContent=`${data.draftedCount} of ${data.questionCount} questions drafted · ${data.totalMarks} marks`;findings.replaceChildren();
- for(const [severity,label] of [['blocker','Needs attention'],['warning','Review suggestions'],['unchecked','Not yet verified']]){
-  const group=data.findings.filter(i=>i.severity===severity), section=node('section');section.append(node('h3',`${label} (${group.length})`));
-  if(!group.length)section.append(node('p','No findings in this group.','hint'));else{const list=node('ul');for(const issue of group)list.append(node('li',issue.message));section.append(list)}findings.append(section);
- }
+ for(const [severity,label] of [['blocker','Needs attention'],['warning','Review suggestions'],['unchecked','Not yet verified']]){const group=data.findings.filter(i=>i.severity===severity),section=node('section');section.append(node('h3',`${label} (${group.length})`));if(!group.length)section.append(node('p','No findings in this group.','hint'));else{const list=node('ul');for(const issue of group){const li=node('li'),index=paper?.plan?.slots?.findIndex(slot=>slot.id===issue.questionId)??-1;if(index>=0){const link=node('button',issue.message,'finding-link');link.type='button';link.addEventListener('click',()=>{selected=index;renderPaper();showView('questions')});li.append(link)}else li.textContent=issue.message;list.append(li)}section.append(list)}findings.append(section)}
 }
 async function review(){try{const r=await app.callServerTool({name:'review_paper_draft',arguments:{draft_json:JSON.stringify(paper)}});if(r.isError)throw Error();renderFindings(r.structuredContent)}catch{renderFindings(null)}}
-async function saveItem(id,question,answer){
- if(!saved||working)return;working=true;status.textContent='Saving your changes…';
- try{
-  const updated=structuredClone(paper),item=updated.items[id];item.question=question;item.answer=answer;item.version=(item.version||0)+1;delete item.teacher_approved;delete item.approved_version;delete item.reviewer;
-  const result=await app.callServerTool({name:'update_paper_draft',arguments:{paper_id:saved.id,expected_revision:saved.revision,draft_json:JSON.stringify(updated)}});
-  const data=responseJSON(result);if(!data.paper)throw Error('Paper response missing.');saved=data.paper;paper=saved.draft;status.textContent='Saved as a draft. Review the answer, evidence and marks again.';renderPaper();await review();
- }catch(error){status.textContent=error instanceof Error?error.message:'Could not save changes.'}finally{working=false}
+function field(label,value,rows){const wrapper=node('label',label),input=node('textarea');input.value=value||'';input.rows=rows;wrapper.append(input);return {wrapper,input}}
+async function saveItem(id,question,answer,options){
+ if(!saved||working)return;if(!question.trim()||!answer.trim()){status.textContent='Enter the question and expected answer before saving.';return}
+ if(options&&(options.length!==4||options.some(x=>!x.trim())||new Set(options.map(x=>x.trim().toLowerCase())).size!==4||!options.includes(answer))){status.textContent='Use four distinct choices and set the expected answer to exactly one choice.';return}
+ working=true;status.textContent='Saving your changes…';const button=$('#save-question');if(button)button.disabled=true;
+ try{const updated=structuredClone(paper),item=updated.items[id];item.question=question;item.answer=answer;if(options)item.options=options;item.version=(item.version||0)+1;delete item.teacher_approved;delete item.approved_version;delete item.reviewer;const result=await app.callServerTool({name:'update_paper_draft',arguments:{paper_id:saved.id,expected_revision:saved.revision,draft_json:JSON.stringify(updated)}});const data=responseJSON(result);if(!data.paper)throw Error('Paper response missing.');saved=data.paper;paper=saved.draft;status.textContent='Saved as a draft. Review the answer, evidence and marks again.';renderPaper();await review()}catch(error){status.textContent=error instanceof Error?error.message:'Could not save changes.'}finally{working=false;const current=$('#save-question');if(current)current.disabled=false}
+}
+async function regenerate(id){
+ if(!saved||working)return;working=true;status.textContent='Generating this question…';const button=$('#regenerate-question');if(button)button.disabled=true;
+ try{const result=await app.callServerTool({name:'generate_saved_question',arguments:{paper_id:saved.id,expected_revision:saved.revision,question_id:id}});const data=responseJSON(result);if(!data.paper)throw Error('Paper response missing.');saved=data.paper;paper=saved.draft;status.textContent='Question regenerated and saved as a draft. Review it before use.';renderPaper();await review()}catch(error){status.textContent=error instanceof Error?error.message:'Generation failed; your saved draft is unchanged.'}finally{working=false;const current=$('#regenerate-question');if(current)current.disabled=false}
 }
 function renderPaper(){
- questions.replaceChildren();const slots=paper?.plan?.slots;if(!Array.isArray(slots))return;
- questions.append(node('h2',typeof paper?.metadata?.topic==='string'?paper.metadata.topic:'Question paper'));const list=node('ol');list.className='questions';
- for(const slot of slots.slice(0,20)){
-  const item=paper?.items?.[slot.id],row=node('li');row.append(node('div',`${slot.marks} ${String(slot.marks)==='1'?'mark':'marks'}`,'marks'));row.append(node('p',item?.question||'[Question not drafted]'));
-  if(Array.isArray(item?.options)){const options=node('ol');options.type='A';for(const option of item.options.slice(0,4))options.append(node('li',option));row.append(options)}
-  if(item?.image)row.append(node('p','Figure attached. Open the teacher portal to verify or export it.','hint'));
-  if(saved&&item){const edit=node('details'),title=node('summary','Edit question and answer'),qLabel=node('label','Question'),q=document.createElement('textarea'),aLabel=node('label','Expected answer'),a=document.createElement('textarea'),button=node('button','Save changes');q.value=item.question||'';a.value=item.answer||'';q.rows=4;a.rows=3;qLabel.append(q);aLabel.append(a);button.type='button';button.addEventListener('click',()=>void saveItem(slot.id,q.value,a.value));edit.append(title,qLabel,aLabel,button,node('p','Saving clears recorded reviews. Check the evidence and marking points again.','hint'));row.append(edit)}
-  list.append(row);
- }questions.append(list);
+ const slots=paper?.plan?.slots;if(!Array.isArray(slots)||!slots.length)return;selected=Math.min(Math.max(selected,0),slots.length-1);select.replaceChildren();slots.forEach((slot,index)=>{const option=node('option',`Question ${index+1} · ${slot.marks} marks${paper.items?.[slot.id]?'':' · not drafted'}`);option.value=String(index);select.append(option)});select.value=String(selected);$('#previous').disabled=selected===0;$('#next').disabled=selected===slots.length-1;
+ questions.replaceChildren();const slot=slots[selected],item=paper?.items?.[slot.id],card=node('article',undefined,'card');card.append(node('h2',paper?.metadata?.topic||'Question paper'),node('div',`QUESTION ${selected+1} OF ${slots.length} · ${slot.marks} MARKS`,'question-meta'));if(slot.topics?.length)card.append(node('p',slot.topics.join(' · '),'hint'));card.append(node('p',item?.question||'This question has not been drafted yet.'));if(Array.isArray(item?.options)){const list=node('ol');list.type='A';for(const choice of item.options)list.append(node('li',choice));card.append(list)}if(item?.image)card.append(node('p','Figure attached. Open the teacher portal to inspect it.','hint'));
+ if(saved){const regenerateButton=node('button',item?'Regenerate this question':'Generate this question');regenerateButton.id='regenerate-question';regenerateButton.type='button';regenerateButton.addEventListener('click',()=>void regenerate(slot.id));card.append(regenerateButton,node('p','Generating replaces this question and clears recorded reviews.','hint'))}
+ if(saved&&item){const edit=node('details'),heading=node('summary','Edit question and answer'),q=field('Question',item.question,4),answer=field('Expected answer',item.answer,3),optionFields=[];edit.append(heading,q.wrapper);if(Array.isArray(item.options))item.options.forEach((option,index)=>{const f=field(`Choice ${String.fromCharCode(65+index)}`,option,2);optionFields.push(f.input);edit.append(f.wrapper)});edit.append(answer.wrapper);const actions=node('div',undefined,'actions'),save=node('button','Save changes'),cancel=node('button','Cancel');save.id='save-question';save.type='button';cancel.type='button';cancel.addEventListener('click',()=>{edit.open=false});save.addEventListener('click',()=>void saveItem(slot.id,q.input.value,answer.input.value,optionFields.length?optionFields.map(input=>input.value):undefined));actions.append(save,cancel);edit.append(actions,node('p','Saving clears recorded reviews. Recheck evidence and marking points.','hint'));card.append(edit)}questions.append(card)
 }
-app.ontoolinput=({arguments:args})=>{if(typeof args?.draft_json==='string'){try{paper=JSON.parse(args.draft_json);renderPaper()}catch{status.textContent='Question text is unavailable here.'}}};
-app.ontoolresult=(result)=>{
- if(result.isError){status.textContent='The paper could not be opened or checked.';return;}
- if(result.structuredContent?.findings){status.textContent='Draft only — a teacher must review all questions and answers.';renderFindings(result.structuredContent);return;}
- try{const data=responseJSON(result);if(data.paper?.draft){saved=data.paper;paper=saved.draft;status.textContent='Draft only — changes require teacher review.';renderPaper();void review()}}catch{status.textContent='Paper checks are unavailable.'}
-};
+select.addEventListener('change',()=>{selected=Number(select.value);renderPaper()});$('#previous').addEventListener('click',()=>{selected--;renderPaper()});$('#next').addEventListener('click',()=>{selected++;renderPaper()});
+app.ontoolinput=({arguments:args})=>{if(typeof args?.draft_json==='string')try{paper=JSON.parse(args.draft_json);renderPaper()}catch{status.textContent='Question text is unavailable here.'}};
+app.ontoolresult=result=>{if(result.isError){status.textContent='The paper could not be opened or checked.';return}if(result.structuredContent?.findings){status.textContent='Draft only — a teacher must review all questions and answers.';renderFindings(result.structuredContent);return}try{const data=responseJSON(result);if(data.paper?.draft){saved=data.paper;paper=saved.draft;status.textContent='Draft only — changes require teacher review.';renderPaper();void review()}}catch{status.textContent='Paper checks are unavailable.'}};
 app.connect().catch(()=>{status.textContent='Could not connect to the review view. Use the text result instead.'});
