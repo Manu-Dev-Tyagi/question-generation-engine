@@ -107,6 +107,47 @@ export function createQuestionStudioMcpServer(authorization?: string | null, gen
         return await paperCall("PUT",input.paper_id,{draft:result.draft,expectedRevision:input.expected_revision});
       } catch(error) {return {isError:true,content:[{type:"text" as const,text:JSON.stringify({error:error instanceof Error ? error.message : "Could not save proposal."})}]};}
     });
+    const batchInput={paper_id:paperId,expected_revision:z.number().int().positive(),proposals:z.array(z.object({question_id:z.string().min(1).max(80),proposal:proposalSchema}).strict()).min(1).max(20)};
+    async function prepareBatch(input:{paper_id:string;expected_revision:number;proposals:Array<{question_id:string;proposal:z.infer<typeof proposalSchema>}>}) {
+      if(new Set(input.proposals.map(item=>item.question_id)).size!==input.proposals.length) throw new Error("Each question must appear only once in a paper proposal.");
+      const fetched=await paperRequest("GET",input.paper_id);
+      if(!fetched.response.ok) throw new Error("Paper not found or unavailable.");
+      const paper=fetched.value.paper as {revision:number;draft:unknown};
+      if(paper.revision!==input.expected_revision) throw new Error("Paper changed or is unavailable. Reload before continuing.");
+      let draft=paper.draft;
+      const changes=[];
+      for(const entry of input.proposals) {
+        try {
+          const result=applyQuestionProposal(draft,entry.question_id,entry.proposal);
+          draft=result.draft;
+          changes.push({question_id:entry.question_id,current_item:result.current,proposed_item:result.proposed,findings:result.findings});
+        } catch(error) {
+          throw new Error(`Question ${entry.question_id}: ${error instanceof Error ? error.message : "Proposal validation failed."}`);
+        }
+      }
+      return {draft,changes};
+    }
+    server.registerTool("propose_paper_questions",{
+      title:"Preview questions for a paper",
+      description:"Validate host-written question drafts against the teacher's saved paper and show all proposed changes before saving. No changes are saved or approved, and Gemini is not called. Supply real source excerpts and marking points. Validation cannot establish semantic correctness; the teacher must review every question, answer and source.",
+      inputSchema:batchInput,_meta:{ui:{resourceUri:"ui://question-studio/paper-review.html"}},
+      annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false},
+    },async input=>{
+      try {
+        const result=await prepareBatch(input);
+        const value={kind:"paper_questions_proposal",paper_id:input.paper_id,expected_revision:input.expected_revision,proposals:input.proposals,changes:result.changes,message:"Unsaved paper proposal. Review every question; acceptance does not record teacher approval."};
+        return {content:[{type:"text" as const,text:JSON.stringify(value)}],structuredContent:value};
+      } catch(error){return {isError:true,content:[{type:"text" as const,text:JSON.stringify({error:error instanceof Error ? error.message : "Proposal validation failed."})}]};}
+    });
+    server.registerTool("accept_paper_questions",{
+      title:"Accept proposed paper questions",
+      description:"Save all teacher-accepted proposed questions together only if the current owner-scoped paper revision matches and every proposal passes validation. No partial write occurs. This saves unapproved drafts, not teacher approval; use only after the teacher reviews and explicitly accepts them.",
+      inputSchema:batchInput,_meta:{ui:{visibility:["app"]}},
+      annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:false,openWorldHint:false},
+    },async input=>{
+      try {const result=await prepareBatch(input);return await paperCall("PUT",input.paper_id,{draft:result.draft,expectedRevision:input.expected_revision});}
+      catch(error){return {isError:true,content:[{type:"text" as const,text:JSON.stringify({error:error instanceof Error ? error.message : "Could not save paper proposal."})}]};}
+    });
     const planSchema={
         title:z.string().min(1).max(200),subject:z.string().min(1).max(100),grade:z.string().min(1).max(100),board:z.string().max(100).optional(),
         total_marks:z.number().int().positive(),
@@ -118,8 +159,8 @@ export function createQuestionStudioMcpServer(authorization?: string | null, gen
     const libraryError=(error:unknown)=>({isError:true,content:[{type:"text" as const,text:JSON.stringify({error:error instanceof Error ? error.message : "Source library is unavailable."})}]});
     server.registerTool("add_source_to_library",{
       title:"Add study material to your library",
-      description:"Save supplied study text and index it for semantic retrieval. Pass actual extracted text, not just a URL or a claim that a file was read. Clearly identify whether text was teacher-provided, extracted from a webpage, AI-generated, or unknown. Source URLs are metadata; this tool does not fetch them. Content is stored under the signed-in account and must be authorized for storage.",
-      inputSchema:{title:z.string().trim().min(1).max(200),text:z.string().trim().min(1).max(100000),provenance:z.enum(["teacher_provided","web_extracted","ai_generated","unknown"]),sourceUrl:z.string().url().max(2000).refine(value=>{try{const url=new URL(value);return url.protocol==="https:"&&!url.username&&!url.password;}catch{return false;}}).optional()},
+      description:"Save supplied study text or host-extracted PDF pages and index them for semantic retrieval. Supply exactly one of text or pages; this tool does not extract PDF binaries or fetch URLs. Pass actual extracted text, not just a URL or a claim that a file was read. Clearly identify whether text was teacher-provided, extracted from a webpage, AI-generated, or unknown. Source URLs are metadata. Content is stored under the signed-in account and must be authorized for storage.",
+      inputSchema:{title:z.string().trim().min(1).max(200),text:z.string().trim().min(1).max(100000).optional(),pages:z.array(z.object({text:z.string().trim().min(1).max(100000),pdfPage:z.number().int().positive(),printedPage:z.string().max(100).optional()}).strict()).min(1).max(100).optional(),provenance:z.enum(["teacher_provided","web_extracted","ai_generated","unknown"]),sourceUrl:z.string().url().max(2000).refine(value=>{try{const url=new URL(value);return url.protocol==="https:"&&!url.username&&!url.password;}catch{return false;}}).optional()},
       annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:false,openWorldHint:false},
     },async input=>{try{return libraryResult(await libraryFactory(authorization!).ingest(input));}catch(error){return libraryError(error);}});
     server.registerTool("list_source_library",{
