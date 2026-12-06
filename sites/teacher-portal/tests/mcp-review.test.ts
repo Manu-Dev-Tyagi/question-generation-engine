@@ -106,6 +106,7 @@ test("authenticated saved-paper tool exposes the editor resource",async()=>{
  try{const response=await transport.handleRequest(new Request("http://localhost/mcp",{method:"POST",headers:{"content-type":"application/json",accept:"application/json, text/event-stream"},body:JSON.stringify({jsonrpc:"2.0",id:1,method:"tools/list",params:{}})}));
  const data=await response.json() as {result:{tools:Array<{name:string;_meta?:{ui?:{resourceUri?:string}}}>}};
  assert.equal(data.result.tools.find(tool=>tool.name==="get_saved_paper")?._meta?.ui?.resourceUri,"ui://question-studio/paper-review.html");
+ assert.equal(data.result.tools.find(tool=>tool.name==="create_paper_plan")?._meta?.ui?.resourceUri,"ui://question-studio/paper-review.html");
  }finally{await server.close()}
 });
 

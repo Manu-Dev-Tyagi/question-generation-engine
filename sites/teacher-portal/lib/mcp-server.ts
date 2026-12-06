@@ -80,8 +80,9 @@ export function createQuestionStudioMcpServer(authorization?: string | null, gen
     };
     server.registerTool("create_paper_plan", {
       title:"Create a paper plan",
-      description:"Build a valid, unapproved Question Studio draft from teacher-supplied source text and question specifications. Save the returned draft_json with save_paper_draft. AI-written notes are not textbook evidence.",
+      description:"Show an editable paper planning card using the teacher's source text and proposed question specifications. The teacher can revise the plan and save it in the card. The result is not approved. AI-written notes are not textbook evidence.",
       inputSchema:planSchema,
+      _meta:{ui:{resourceUri:"ui://question-studio/paper-review.html"}},
       annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false},
     },async input=>{
       try {
