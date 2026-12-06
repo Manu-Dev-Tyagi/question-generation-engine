@@ -3,7 +3,7 @@ import { validateEvidenceAndMarks } from "./item-evidence";
 import { repairEmbeddedOptions } from "./embedded-options";
 import { validQuestionImage, type QuestionImage } from "./question-image";
 export type { Slot } from "./blueprint";
-export type SourceDocument = { id: string; text: string; title?: string; pdf_page?: number | null; printed_page?: string | null };
+export type SourceDocument = { id: string; text: string; title?: string; provenance?: "teacher_provided" | "ai_generated" | "unknown"; pdf_page?: number | null; printed_page?: string | null; library_reference?: {source_id:string;chunk_id:string;source_url:string|null;declared_provenance:"teacher_provided"|"web_extracted"|"ai_generated"|"unknown"} };
 export type Evidence = { topic: string; quote: string; source_id?: string };
 export type MarkingPoint = { criterion: string; marks: number | string };
 export type RepairMetadata = {kind:"quote_alias"; original_quote:string} | {kind:"embedded_options";original_question:string;original_answer:string};
@@ -11,6 +11,18 @@ export type Item = { image?: QuestionImage; question: string; answer: string; qu
 export type PortalDraft = { source: string; sources: SourceDocument[]; topic: string; subject:string; grade:string; board:string; syllabusOutcomes:string; slots: Slot[]; items: Record<string, Item>; targetMarks: number; sourcePage: {pdfPage:number|null; printedPage:string|null}|null };
 const object = (value: unknown): Record<string, unknown> | null => value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
 const fail = (message: string): never => { throw new Error(message); };
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function parseLibraryReference(value:unknown):NonNullable<SourceDocument["library_reference"]> {
+  const data=object(value);
+  if(!data || typeof data.source_id!=="string" || !uuid.test(data.source_id) || typeof data.chunk_id!=="string" || !uuid.test(data.chunk_id) || !["teacher_provided","web_extracted","ai_generated","unknown"].includes(String(data.declared_provenance))) return fail("A library source reference is invalid.");
+  let sourceUrl:string|null=null;
+  if(data.source_url!==null) {
+    if(typeof data.source_url!=="string" || data.source_url.length>2000) return fail("A library source URL is invalid.");
+    try {const url=new URL(data.source_url);if(url.protocol!=="https:" || url.username || url.password) return fail("A library source URL is invalid.");sourceUrl=url.href;}
+    catch{return fail("A library source URL is invalid.");}
+  }
+  return {source_id:data.source_id,chunk_id:data.chunk_id,source_url:sourceUrl,declared_provenance:data.declared_provenance as NonNullable<SourceDocument["library_reference"]>["declared_provenance"]};
+}
 
 /** Audit metadata is untrusted on import and must point to an assigned source. */
 export function parseRepairMetadata(value:unknown, sources:SourceDocument[], evidence:Evidence[] | undefined, item?:Pick<Item,"question"|"answer"|"options">):RepairMetadata {
@@ -74,10 +86,11 @@ export function parsePortalDraft(text: string): PortalDraft {
     if (!entry || typeof entry.id !== "string" || !/^[A-Za-z0-9_-]{1,50}$/.test(entry.id) || sourceIds.has(entry.id) ||
       typeof entry.text !== "string" || !entry.text.trim() || entry.text.length > 20000 ||
       (entry.title !== undefined && (typeof entry.title !== "string" || entry.title.length > 200)) ||
+      (entry.provenance !== undefined && !["teacher_provided","ai_generated","unknown"].includes(String(entry.provenance))) ||
       (entry.pdf_page != null && (!Number.isSafeInteger(entry.pdf_page) || (entry.pdf_page as number) < 1)) ||
       (entry.printed_page != null && (typeof entry.printed_page !== "string" || entry.printed_page.length > 100))) return fail("The draft has an invalid source document.");
     sourceIds.add(entry.id);
-    return {id:entry.id,text:entry.text,...(typeof entry.title === "string" ? {title:entry.title} : {}),...(entry.pdf_page != null ? {pdf_page:entry.pdf_page as number} : {}),...(typeof entry.printed_page === "string" ? {printed_page:entry.printed_page} : {})};
+    return {id:entry.id,text:entry.text,...(typeof entry.title === "string" ? {title:entry.title} : {}),...(entry.provenance !== undefined ? {provenance:entry.provenance as SourceDocument["provenance"]} : {}),...(entry.pdf_page != null ? {pdf_page:entry.pdf_page as number} : {}),...(typeof entry.printed_page === "string" ? {printed_page:entry.printed_page} : {}),...(entry.library_reference !== undefined ? {library_reference:parseLibraryReference(entry.library_reference)} : {})};
   });
   if (sources.reduce((sum,entry)=>sum+entry.text.length,0) > 20000) return fail("The combined source documents are too long.");
   const targetMarks = typeof plan.total_marks === "boolean" || plan.total_marks === "" ? NaN : Number(plan.total_marks);
