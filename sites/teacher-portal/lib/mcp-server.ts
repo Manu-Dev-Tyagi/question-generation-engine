@@ -8,6 +8,7 @@ import { POST as generateQuestion } from "../app/api/generate/route";
 import { buildMcpDraft } from "./mcp-plan";
 import { parsePortalDraft } from "./draft";
 import { FORMATS } from "./question-design";
+import { applyQuestionProposal, proposalSchema } from "./mcp-proposal";
 
 const reviewInput = { draft_json: z.string().max(1_000_000).describe("Question Studio draft JSON. Input is processed without saving.") };
 const output = {
@@ -72,6 +73,39 @@ export function createQuestionStudioMcpServer(authorization?: string | null, gen
       if (!response.ok) return {isError:true,content:[{type:"text" as const,text:JSON.stringify(value)}]};
       return {content:[{type:"text" as const,text:JSON.stringify(value)}]};
     }
+    const proposalInput={paper_id:paperId,expected_revision:z.number().int().positive(),question_id:z.string().min(1).max(80),proposal:proposalSchema};
+    async function prepareProposal(input:{paper_id:string;expected_revision:number;question_id:string;proposal:z.infer<typeof proposalSchema>}) {
+      const fetched=await paperRequest("GET",input.paper_id);
+      if (!fetched.response.ok) throw new Error("Paper not found or unavailable.");
+      const paper=fetched.value.paper as {revision:number;draft:unknown};
+      if(paper.revision!==input.expected_revision) throw new Error("Paper changed or is unavailable. Reload before continuing.");
+      return applyQuestionProposal(paper.draft,input.question_id,input.proposal);
+    }
+    server.registerTool("propose_question_revision", {
+      title:"Preview a question change",
+      description:"Validate a host-written question against the teacher's saved paper and show a before-and-after proposal. This does not save or approve it, and does not call Gemini. Ask the teacher to inspect the proposal before accepting it. Exact source quotation does not prove accuracy.",
+      inputSchema:proposalInput,
+      _meta:{ui:{resourceUri:"ui://question-studio/paper-review.html"}},
+      annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false},
+    },async input=>{
+      try {
+        const result=await prepareProposal(input);
+        const value={kind:"question_revision_proposal",paper_id:input.paper_id,expected_revision:input.expected_revision,question_id:input.question_id,current_item:result.current,proposed_item:result.proposed,proposal:input.proposal,findings:result.findings,message:"Unsaved proposal. Review content and evidence; acceptance does not record teacher approval."};
+        return {content:[{type:"text" as const,text:JSON.stringify(value)}],structuredContent:value};
+      } catch(error) {return {isError:true,content:[{type:"text" as const,text:JSON.stringify({error:error instanceof Error ? error.message : "Proposal validation failed."})}]};}
+    });
+    server.registerTool("accept_question_revision", {
+      title:"Accept a proposed question change",
+      description:"Save a teacher-accepted proposal to the specified question only, after revalidating it against the current owner-scoped paper and expected revision. This records a draft, not teacher approval. Use only after the teacher has reviewed and explicitly accepted the proposal.",
+      inputSchema:proposalInput,
+      _meta:{ui:{visibility:["app"]}},
+      annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:false,openWorldHint:false},
+    },async input=>{
+      try {
+        const result=await prepareProposal(input);
+        return await paperCall("PUT",input.paper_id,{draft:result.draft,expectedRevision:input.expected_revision});
+      } catch(error) {return {isError:true,content:[{type:"text" as const,text:JSON.stringify({error:error instanceof Error ? error.message : "Could not save proposal."})}]};}
+    });
     const planSchema={
         title:z.string().min(1).max(200),subject:z.string().min(1).max(100),grade:z.string().min(1).max(100),board:z.string().max(100).optional(),
         total_marks:z.number().int().positive(),
